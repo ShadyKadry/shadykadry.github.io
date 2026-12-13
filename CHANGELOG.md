@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.0 (2026-12-13)
+- **App launcher** at the top of Today: tiles for Shift Rhythm, Exam Study, Reading Log, To-dos and Google Calendar, with live hints. The apps got a matching Home button in their top bar.
+
 ## 1.0.0 (2026-12-13)
 - First release: one page for today across Shift Rhythm, Exam Study and Reading Log (work, habits, study, reading, people), read-only.
 - To-dos with lists, roster-aware quick dates (next day off, next shift), repeats (including every day off), filters, edit, done history.

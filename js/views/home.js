@@ -6,6 +6,19 @@ import { groupTodos } from '../todos.js';
 import { todoItem, addTodoForm } from '../components.js';
 import { APPS, readApp, workSummary, habitSummary, peopleSummary, studySummary, readingSummary } from '../apps.js';
 
+/** The app launcher: one tile per app, with a live hint filled in once each summary loads. */
+function launcher() {
+  const tile = (href, icon, name, hint, attrs = '') => `<a class="tile" href="${href}"${attrs}>
+      <img src="${icon}" alt="" width="44" height="44"><span class="tile-name">${esc(name)}</span>
+      <span class="tile-hint" data-hint="${hint}">${esc(hint === 'todos' || hint === 'calendar' ? '' : APPS[hint].about)}</span></a>`;
+  return `<nav class="launcher" aria-label="Apps">
+    ${Object.entries(APPS).map(([id, a]) => tile(a.url, `${a.url}icons/icon.svg`, a.name, id)).join('')}
+    ${tile('#/todos', '/icons/todos.svg', 'To-dos', 'todos')}
+    ${tile('https://calendar.google.com/', '/icons/calendar.svg', 'Calendar', 'calendar', ' rel="noopener"')}
+  </nav>`;
+}
+const setHint = (root, id, text) => { const el = root.querySelector(`[data-hint="${id}"]`); if (el && text) el.textContent = text; };
+
 const open = (app, label = `Open ${APPS[app].name}`) => `<a class="card-link" href="${APPS[app].url}">${esc(label)} →</a>`;
 const notUsed = (app, what) => `<p class="small muted">${what} <a href="${APPS[app].url}">Open ${APPS[app].name}</a> in this browser once (or turn on its sync) and it shows up here.</p>`;
 const h = (n) => `${Math.round(n / 6) / 10}`; // minutes -> hours, 1 decimal
@@ -70,6 +83,7 @@ export function render(root, ctx) {
   const now = [...g.overdue, ...g.today];
   root.innerHTML = `
     <h1>${fmtDate(today, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+    ${launcher()}
     <section class="card wide" data-card="work"><h2>Work today</h2><p class="muted">Loading…</p></section>
     <section class="card wide">
       <div class="row"><h2>To-dos</h2><a class="card-link" href="#/todos">All to-dos (${g.upcoming.length + g.someday.length} more) →</a></div>
@@ -92,11 +106,20 @@ export function render(root, ctx) {
     const el = root.querySelector(`[data-card="${name}"]`);
     if (el) el.innerHTML = html;
   });
-  fill('work', workSummary(shift, today), workCard);
+  const openTodos = ctx.state.todos.filter((t) => !t.done).length;
+  setHint(root, 'todos', now.length ? `${now.length} due today` : openTodos ? `${openTodos} open` : 'All clear');
+  setHint(root, 'calendar', 'Google Calendar');
+  const work = workSummary(shift, today);
+  work.then((w) => w && setHint(root, 'shift', w.shift ? `${w.shift.code} ${w.shift.start}–${w.shift.end}` : w.code === 'U' ? 'Vacation' : 'Day off')).catch(() => {});
+  const study = studySummary(readApp('study'), today);
+  study.then((s) => s && setHint(root, 'study', s.reviewsDue + s.cardsDue ? `${s.reviewsDue + s.cardsDue} due` : s.cardsNew ? `${s.cardsNew} new cards` : 'Nothing due')).catch(() => {});
+  const reading = readingSummary(readApp('reading'), today);
+  reading.then((b) => b?.[0] && setHint(root, 'reading', b[0].pages ? `p. ${b[0].page} of ${b[0].pages}` : `p. ${b[0].page}`)).catch(() => {});
+  fill('work', work, workCard);
   fill('habits', habitSummary(shift, today), habitsCard);
   fill('people', peopleSummary(shift, today), peopleCard);
-  fill('study', studySummary(readApp('study'), today), studyCard);
-  fill('reading', readingSummary(readApp('reading'), today), readingCard);
+  fill('study', study, studyCard);
+  fill('reading', reading, readingCard);
 
   onAction(root, { toggle: (el) => ctx.toggleTodo(el.dataset.id) });
   onForm(root, { 'add-todo': (v, form) => ctx.addTodo(v, form) });

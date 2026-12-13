@@ -16,7 +16,7 @@ It is the front door to the other apps, which stay separate:
 
 | Screen | What you get |
 |--------|--------------|
-| **Today** | **Work:** today's shift and times, alarm and leave-for-work time, sleep tips, the next 7 days, and this month's scheduled hours (night, Sunday, holiday). **To-dos** due today or overdue, with a quick-add box. **Habits** for today with targets by shift type. **Study:** exam, days to go, reviews and flashcards due. **Reading:** books in progress and when you'll finish. **People** you're overdue to contact. Each card opens its app. |
+| **Today** | **App launcher** at the top: tap Shift Rhythm, Exam Study, Reading Log, To-dos or Google Calendar, each with a live hint (today’s shift, cards due, the page you’re on, open to-dos). Every app has a Home button in its top bar to come back. Then **Work:** today's shift and times, alarm and leave-for-work time, sleep tips, the next 7 days, and this month's scheduled hours (night, Sunday, holiday). **To-dos** due today or overdue, with a quick-add box. **Habits** for today with targets by shift type. **Study:** exam, days to go, reviews and flashcards due. **Reading:** books in progress and when you'll finish. **People** you're overdue to contact. Each card opens its app. |
 | **To-dos** | Everything open, grouped: overdue, today, coming up, someday; plus done in the last 7 days. Filter by list (Work, Personal, Study, Home). Edit, delete, untick. |
 | **Settings** | Which apps are used in this browser, sync status, theme, backup. |
 
