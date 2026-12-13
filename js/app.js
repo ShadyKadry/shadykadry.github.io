@@ -6,6 +6,7 @@ import { toast } from './ui.js';
 import * as sync from './sync.js';
 import { makeTodo, toggleTodo, nextDayOff, nextWorkDay } from './todos.js';
 import { readApp, daysOffFrom } from './apps.js';
+import { makeLink, parseAddLink } from './links.js';
 import * as home from './views/home.js';
 import * as todos from './views/todos.js';
 import * as settings from './views/settings.js';
@@ -135,7 +136,30 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+/**
+ * "Add this link" addresses (#/add-link?name=…&url=…): ask, add the tile,
+ * then go to Today. Returns true if it handled the address.
+ */
+function handleAddLink() {
+  const fields = parseAddLink(location.hash);
+  if (!fields) return false;
+  history.replaceState(null, '', '#/home');
+  try {
+    const link = makeLink(fields, uid());
+    const known = state.links.some((l) => l.url === link.url);
+    if (!known && confirm(`Add a "${link.name}" tile to Home?\n${link.url}`)) {
+      ctx.update((s) => { s.links.push(link); }, `${link.name} added to Today`);
+      return true;
+    }
+    if (known) toast(`${link.name} is already on Home`);
+  } catch (err) {
+    toast(err.message);
+  }
+  render();
+  return true;
+}
+
+window.addEventListener('hashchange', () => { if (!handleAddLink()) render(); window.scrollTo(0, 0); });
 let lastDay = localTodayISO();
 setInterval(() => {
   const typing = document.activeElement?.matches('input, textarea, select');
@@ -143,7 +167,7 @@ setInterval(() => {
 }, 60_000);
 
 applyTheme();
-render();
+if (!handleAddLink()) render();
 syncNow({ quiet: true });
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

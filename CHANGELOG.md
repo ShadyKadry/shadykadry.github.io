@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.0 (2026-12-13)
+- **Your links**: add tiles to Today for any website or tool (Settings → Your links, or an `#/add-link?name=…&url=…` address that asks first). Saved in your own data and synced, never in the code.
+
 ## 1.1.0 (2026-12-13)
 - **App launcher** at the top of Today: tiles for Shift Rhythm, Exam Study, Reading Log, To-dos and Google Calendar, with live hints. The apps got a matching Home button in their top bar.
 

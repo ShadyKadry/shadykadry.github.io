@@ -4,10 +4,11 @@ import { esc, onAction, onForm } from '../ui.js';
 import { fmtDate } from '../dates.js';
 import { groupTodos } from '../todos.js';
 import { todoItem, addTodoForm } from '../components.js';
+import { initials } from '../links.js';
 import { APPS, readApp, workSummary, habitSummary, peopleSummary, studySummary, readingSummary } from '../apps.js';
 
 /** The app launcher: one tile per app, with a live hint filled in once each summary loads. */
-function launcher() {
+function launcher(links) {
   const tile = (href, icon, name, hint, attrs = '') => `<a class="tile" href="${href}"${attrs}>
       <img src="${icon}" alt="" width="44" height="44"><span class="tile-name">${esc(name)}</span>
       <span class="tile-hint" data-hint="${hint}">${esc(hint === 'todos' || hint === 'calendar' ? '' : APPS[hint].about)}</span></a>`;
@@ -15,6 +16,10 @@ function launcher() {
     ${Object.entries(APPS).map(([id, a]) => tile(a.url, `${a.url}icons/icon.svg`, a.name, id)).join('')}
     ${tile('#/todos', '/icons/todos.svg', 'To-dos', 'todos')}
     ${tile('https://calendar.google.com/', '/icons/calendar.svg', 'Calendar', 'calendar', ' rel="noopener"')}
+    ${links.map((l) => `<a class="tile" href="${esc(l.url)}" rel="noopener">
+      <span class="tile-letter" aria-hidden="true">${esc(initials(l.name))}</span><span class="tile-name">${esc(l.name)}</span>
+      <span class="tile-hint">${esc(l.hint)}</span></a>`).join('')}
+    <a class="tile tile-add" href="#/settings" title="Add your own link"><span class="tile-letter" aria-hidden="true">+</span><span class="tile-name">Add link</span><span class="tile-hint"></span></a>
   </nav>`;
 }
 const setHint = (root, id, text) => { const el = root.querySelector(`[data-hint="${id}"]`); if (el && text) el.textContent = text; };
@@ -83,7 +88,7 @@ export function render(root, ctx) {
   const now = [...g.overdue, ...g.today];
   root.innerHTML = `
     <h1>${fmtDate(today, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
-    ${launcher()}
+    ${launcher(ctx.state.links ?? [])}
     <section class="card wide" data-card="work"><h2>Work today</h2><p class="muted">Loading…</p></section>
     <section class="card wide">
       <div class="row"><h2>To-dos</h2><a class="card-link" href="#/todos">All to-dos (${g.upcoming.length + g.someday.length} more) →</a></div>
