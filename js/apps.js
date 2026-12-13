@@ -11,9 +11,9 @@
 import { addDays } from './dates.js';
 
 export const APPS = {
-  shift: { name: 'Shift Rhythm', url: '/shift-rhythm/', key: 'shift-rhythm:v1' },
-  study: { name: 'Exam Study', url: '/cloud-study/', key: 'cloud-study:v1' },
-  reading: { name: 'Reading Log', url: '/reading-log/', key: 'reading-log:v1' },
+  shift: { name: 'Shift Rhythm', url: '/shift-rhythm/', key: 'shift-rhythm:v1', about: 'Sleep, roster, habits, people' },
+  study: { name: 'Exam Study', url: '/cloud-study/', key: 'cloud-study:v1', about: 'ITIL 5 and Google Cloud' },
+  reading: { name: 'Reading Log', url: '/reading-log/', key: 'reading-log:v1', about: 'Books and pages' },
 };
 
 /** The other apps' modules this page imports (the service worker caches them for offline use). */
