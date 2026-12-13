@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Home</title>
+  <meta name="description" content="Today across your apps: shift, alarm, to-dos, habits, study and reading on one page.">
+  <meta name="theme-color" content="#11131f">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/home"><img src="/icons/icon.svg" alt="" width="28" height="28"> Home</a>
+    <nav class="nav" aria-label="Main">
+      <a href="#/home"><span aria-hidden="true">&#x1F3E0;</span><span>Today</span></a>
+      <a href="#/todos"><span aria-hidden="true">&#x2705;</span><span>To-dos</span></a>
+      <a href="#/settings"><span aria-hidden="true">&#x2699;&#xFE0F;</span><span>Settings</span></a>
+    </nav>
+  </header>
+  <main id="app" tabindex="-1">
+    <noscript>Home needs JavaScript.</noscript>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

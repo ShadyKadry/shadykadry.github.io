@@ -1,0 +1,151 @@
+// App shell: state, routing, theme, sync, rendering.
+
+import { load, save, migrate, uid } from './store.js';
+import { localTodayISO, addDays, fmtDate } from './dates.js';
+import { toast } from './ui.js';
+import * as sync from './sync.js';
+import { makeTodo, toggleTodo, nextDayOff, nextWorkDay } from './todos.js';
+import { readApp, daysOffFrom } from './apps.js';
+import * as home from './views/home.js';
+import * as todos from './views/todos.js';
+import * as settings from './views/settings.js';
+
+const views = { home, todos, settings };
+const SYNC_FILE = 'home.json';
+const state = load();
+const main = document.getElementById('app');
+
+const currentRoute = () => {
+  const route = location.hash.replace(/^#\/?/, '');
+  return views[route] ? route : 'home';
+};
+
+const isOff = () => daysOffFrom(readApp('shift'));
+
+const ctx = {
+  state,
+  today: () => localTodayISO(),
+  render: () => render(),
+  update(mutator, message) {
+    mutator(state);
+    state.updatedAt = Date.now();
+    save(state);
+    scheduleSync();
+    applyTheme();
+    render();
+    if (message) toast(message);
+  },
+  replace(next, message) {
+    for (const key of Object.keys(state)) delete state[key];
+    Object.assign(state, next);
+    ctx.update(() => {}, message);
+  },
+  /** Date buttons for adding a to-do, using the roster where there is one. */
+  dueChoices() {
+    const today = localTodayISO();
+    const off = isOff();
+    const choices = [{ value: today, label: 'Today' }, { value: addDays(today, 1), label: 'Tomorrow' }];
+    const dayOff = nextDayOff(off, addDays(today, 1));
+    if (dayOff && dayOff !== addDays(today, 1)) choices.push({ value: dayOff, label: `Next day off (${fmtDate(dayOff, { weekday: 'short' })})` });
+    const work = nextWorkDay(off, addDays(today, 1));
+    if (work && work !== addDays(today, 1)) choices.push({ value: work, label: `Next shift (${fmtDate(work, { weekday: 'short' })})` });
+    choices.push({ value: '', label: 'Someday' });
+    return choices;
+  },
+  addTodo(v, form) {
+    try {
+      const todo = makeTodo({ ...v, due: v.dueExact || v.due }, uid(), localTodayISO());
+      ctx.update((s) => { s.todos.push(todo); }, 'Added');
+      // Keep typing: focus the new form's title field.
+      main.querySelector('[data-form="add-todo"] input[name="title"]')?.focus();
+    } catch (err) {
+      toast(err.message);
+    }
+    return form;
+  },
+  toggleTodo(id) {
+    const today = localTodayISO();
+    const wasDone = state.todos.find((t) => t.id === id)?.done;
+    ctx.update((s) => { s.todos = toggleTodo(s.todos, id, today, uid, isOff()); }, wasDone ? 'Back on the list' : 'Done ✓');
+  },
+  syncStatus: () => ({ on: Boolean(sync.sharedConfig()), ...syncState }),
+  syncNow: () => syncNow(),
+};
+
+function applyTheme() {
+  document.documentElement.dataset.theme = state.settings.theme || 'auto';
+}
+
+function render() {
+  const route = currentRoute();
+  for (const link of document.querySelectorAll('.nav a')) {
+    link.toggleAttribute('aria-current', link.getAttribute('href') === `#/${route}`);
+  }
+  const section = document.createElement('section');
+  section.className = `view view-${route}`;
+  views[route].render(section, ctx);
+  main.replaceChildren(section);
+}
+
+// Sync through Shift Rhythm's connection (see sync.js): on start, when the
+// page comes back to the front, and a few seconds after each change.
+const syncState = { busy: false, lastOk: null, error: null };
+let syncTimer = null;
+function scheduleSync() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncNow({ quiet: true }), 4000);
+}
+async function syncNow({ quiet = false } = {}) {
+  const config = sync.sharedConfig();
+  if (!config || syncState.busy) return;
+  syncState.busy = true;
+  let changed = false;
+  try {
+    const { action, remote } = await sync.syncOnce(SYNC_FILE, config, state);
+    if (action === 'pull') {
+      const next = migrate(remote);
+      for (const key of Object.keys(state)) delete state[key];
+      Object.assign(state, next);
+      save(state);
+      applyTheme();
+      changed = true;
+      if (!quiet) toast('Synced: loaded newer to-dos from your other device');
+    } else if (!quiet) {
+      toast(action === 'push' ? 'Synced: uploaded this device’s changes' : 'Already in sync');
+    }
+    syncState.lastOk = Date.now();
+    syncState.error = null;
+  } catch (err) {
+    syncState.error = err.code === 'locked' || err.code === 'wrong-passphrase'
+      ? 'The synced data needs Shift Rhythm’s passphrase. Enter it in Shift Rhythm → Settings → Sync on this device.'
+      : err.message;
+    if (!quiet) toast(`Sync failed: ${syncState.error}`);
+    console.warn('Sync failed', err);
+  } finally {
+    syncState.busy = false;
+    const typing = document.activeElement?.matches('input, textarea, select');
+    if ((changed || currentRoute() === 'settings' || !quiet) && !typing) render();
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    // Other apps may have changed (a logged habit, a new shift): show that too.
+    if (!document.activeElement?.matches('input, textarea, select')) render();
+    syncNow({ quiet: true });
+  }
+});
+
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+let lastDay = localTodayISO();
+setInterval(() => {
+  const typing = document.activeElement?.matches('input, textarea, select');
+  if (localTodayISO() !== lastDay && !typing) { lastDay = localTodayISO(); render(); }
+}, 60_000);
+
+applyTheme();
+render();
+syncNow({ quiet: true });
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Service worker not registered', err));
+}

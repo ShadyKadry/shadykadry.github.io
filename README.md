@@ -1,0 +1,52 @@
+# Home
+
+**[Open Home → shadykadry.github.io](https://shadykadry.github.io/)**
+
+One page for today, across all my apps: the shift and when to get up, to-dos, habits, study and reading. Plus a to-do list that knows the shift roster ("next day off", "every day off").
+
+It is the front door to the other apps, which stay separate:
+
+| App | What it does |
+|-----|--------------|
+| [Shift Rhythm](https://shadykadry.github.io/shift-rhythm/) | Sleep plan, habits, people and goals around the rotating roster |
+| [Exam Study](https://shadykadry.github.io/cloud-study/) | ITIL 5 Foundation and Google Cloud ACE: topics, flashcards, reviews on days off |
+| [Reading Log](https://shadykadry.github.io/reading-log/) | Pages read, streaks, yearly goal |
+
+## What it shows
+
+| Screen | What you get |
+|--------|--------------|
+| **Today** | **Work:** today's shift and times, alarm and leave-for-work time, sleep tips, the next 7 days, and this month's scheduled hours (night, Sunday, holiday). **To-dos** due today or overdue, with a quick-add box. **Habits** for today with targets by shift type. **Study:** exam, days to go, reviews and flashcards due. **Reading:** books in progress and when you'll finish. **People** you're overdue to contact. Each card opens its app. |
+| **To-dos** | Everything open, grouped: overdue, today, coming up, someday; plus done in the last 7 days. Filter by list (Work, Personal, Study, Home). Edit, delete, untick. |
+| **Settings** | Which apps are used in this browser, sync status, theme, backup. |
+
+### To-dos
+- Lists: Work, Personal, Study, Home.
+- Quick dates: **Today**, **Tomorrow**, **Next day off** and **Next shift** (from the roster), or **Someday**. Any exact date under "More".
+- Repeat: every day, week, month, or **every day off**. Ticking a repeating to-do adds the next one; done early, it repeats from its due date, otherwise from today.
+
+## How it works
+
+All the apps are served from the same site (`shadykadry.github.io/<app>/`), so they share the browser's `localStorage`.
+
+- **Reading the other apps.** Home reads their saved data and imports their own code for the numbers (for example `/shift-rhythm/js/planner.js` for alarm and leave times), so Home always shows what the app itself would. It **never writes** to another app's data. To log a habit or a study session, open the app.
+- **Its own data** (to-dos, theme) is one JSON document under the key `home:v1`.
+- **Sync, nothing to set up.** When Shift Rhythm's sync is on in the same browser, Home uses the same secret GitHub gist, token and passphrase, and keeps its data in its own file, `home.json`, encrypted the same way. It syncs on start, when you come back to the page, and a few seconds after each change. Newest copy wins. A device with the wrong passphrase never uploads.
+- **Backups.** A home server downloads the gist's files every night into its versioned backup.
+- **Offline.** A service worker at the site root caches Home's files and the other apps' modules it imports. It answers only for those paths and leaves everything else alone, so each app keeps its own offline worker.
+
+## Install on your phone
+Open [shadykadry.github.io](https://shadykadry.github.io/) in Chrome → menu → **Install app** (or *Add to Home screen*). One icon for everything; long-press it for shortcuts to To-dos, Shift Rhythm and Exam Study.
+
+## Run it locally
+```sh
+npm start   # http://localhost:5180
+npm test
+```
+`npm start` serves this repo at `/` and the sibling folders `../shift-rhythm`, `../cloud-study`, `../reading-log` at `/<app>/`, the same layout as the live site, so Home can read them.
+
+## How it's built
+Plain HTML, CSS and ES modules. No framework, no build step, no dependencies. Tests use Node's built-in test runner. GitHub Actions runs the tests and deploys to GitHub Pages on every push to `main`.
+
+## License
+MIT
