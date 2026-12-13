@@ -3,6 +3,8 @@
 import { download, esc, onAction, onForm, toast } from '../ui.js';
 import { defaultState, exportJSON, importJSON } from '../store.js';
 import { APPS, readApp } from '../apps.js';
+import { makeLink } from '../links.js';
+import { uid } from '../store.js';
 
 export function render(root, ctx) {
   const { state } = ctx;
@@ -27,6 +29,22 @@ export function render(root, ctx) {
       : `<p class="small">Off. Home syncs through Shift Rhythm: set up sync in <a href="/shift-rhythm/#/settings">Shift Rhythm → Settings → Sync</a> in this browser. Nothing to enter here.</p>`}
     </section>
 
+    <section class="card" id="links">
+      <h2>Your links</h2>
+      <p class="small">Tiles on Today for any website or tool you use: a reader, a work portal, a booking page. They're saved in your own data (synced like your to-dos), not in Home's public code.</p>
+      ${(state.links ?? []).length ? `<ul class="list compact">${state.links.map((l) => `<li class="row">
+        <span><a href="${esc(l.url)}" rel="noopener">${esc(l.name)}</a>${l.hint ? ` <span class="small muted">· ${esc(l.hint)}</span>` : ''}</span>
+        <button class="btn btn-small btn-ghost btn-danger" data-action="delete-link" data-id="${l.id}">Remove</button></li>`).join('')}</ul>` : ''}
+      <form class="form" data-form="add-link">
+        <div class="form-row">
+          <label>Name<input name="name" required maxlength="40" placeholder="Bookwise"></label>
+          <label>Address<input name="url" type="url" required placeholder="https://…"></label>
+          <label>Hint (optional)<input name="hint" maxlength="40" placeholder="Read and listen"></label>
+        </div>
+        <div class="buttons"><button class="btn btn-primary">Add link</button></div>
+      </form>
+    </section>
+
     <section class="card">
       <h2>Look</h2>
       <form class="form" data-form="look">
@@ -48,15 +66,28 @@ export function render(root, ctx) {
 
     <section class="card">
       <h2>About</h2>
-      <p class="small">Home v1.1: one page for today across your apps, plus to-dos.
+      <p class="small">Home v1.2: one page for today across your apps, plus to-dos.
         <a href="https://github.com/ShadyKadry/shadykadry.github.io">Source on GitHub</a> (MIT).</p>
     </section>`;
 
   onAction(root, {
     'sync-now': () => ctx.syncNow(),
+    'delete-link'(el) {
+      ctx.update((st) => { st.links = (st.links ?? []).filter((l) => l.id !== el.dataset.id); }, 'Link removed');
+    },
     export: () => download(`home-${ctx.today()}.json`, exportJSON(state)),
     reset() {
       if (confirm('Delete all to-dos on this device? (Synced copies follow on the next sync.)')) ctx.replace(defaultState(), 'All to-dos deleted');
+    },
+  });
+  onForm(root, {
+    'add-link'(v) {
+      try {
+        const link = makeLink(v, uid());
+        ctx.update((st) => { (st.links ||= []).push(link); }, `${link.name} added to Today`);
+      } catch (err) {
+        toast(err.message);
+      }
     },
   });
   onForm(root, { look: (v) => ctx.update((st) => { st.settings.theme = v.theme; }, 'Saved') });

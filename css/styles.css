@@ -208,3 +208,8 @@ body.demo .demo-banner { display: block; }
 .tile-name { font-weight: 600; font-size: 0.88rem; line-height: 1.2; }
 .tile-hint { font-size: 0.75rem; color: var(--muted); line-height: 1.25; min-height: 1.25em; }
 @media (max-width: 480px) { .launcher { grid-template-columns: repeat(3, 1fr); } }
+
+.tile-letter { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; margin-bottom: 0.2rem;
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface-2)); color: var(--text); font-weight: 700; font-size: 1.05rem; }
+.tile-add { border-style: dashed; background: transparent; }
+.tile-add .tile-letter { background: transparent; border: 1px dashed var(--border); color: var(--muted); }

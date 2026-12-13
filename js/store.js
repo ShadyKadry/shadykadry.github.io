@@ -13,6 +13,7 @@ export function defaultState() {
     updatedAt: 0,                 // ms timestamp of the last change, for sync
     settings: { theme: 'auto' },
     todos: [],                    // see todos.js
+    links: [],                    // your own launcher tiles, see links.js
   };
 }
 
@@ -23,6 +24,7 @@ export function migrate(doc) {
   const base = defaultState();
   const merged = { ...base, ...doc, settings: { ...base.settings, ...doc.settings } };
   if (!Array.isArray(merged.todos)) throw new Error('Backup field "todos" is not a list.');
+  if (!Array.isArray(merged.links)) merged.links = [];
   return merged;
 }
 
