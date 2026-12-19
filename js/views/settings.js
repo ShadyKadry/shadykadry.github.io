@@ -4,6 +4,7 @@ import { download, esc, onAction, onForm, toast } from '../ui.js';
 import { defaultState, exportJSON, importJSON } from '../store.js';
 import { APPS, readApp } from '../apps.js';
 import { makeLink } from '../links.js';
+import { allForAI, collect } from '../export-all.js';
 import { uid } from '../store.js';
 
 export function render(root, ctx) {
@@ -19,6 +20,12 @@ export function render(root, ctx) {
       <ul class="list compact">${Object.entries(APPS).map(([id, a]) => `<li class="row">
         <a href="${a.url}">${esc(a.name)}</a>
         <span class="small muted">${readApp(id) ? 'used in this browser ✓' : 'not used in this browser yet'}</span></li>`).join('')}</ul>
+    </section>
+
+    <section class="card">
+      <h2>Everything, for AI</h2>
+      <p class="small">One file with the data of every app in this browser (check-ins, shifts and sleep, workouts, reading, studying), to give to Claude and ask for patterns. Sync settings, tokens and passphrases are left out.</p>
+      <div class="buttons"><button class="btn" data-action="export-ai">Download for AI (.md)</button></div>
     </section>
 
     <section class="card${s.error ? ' card-warn' : ''}">
@@ -66,7 +73,7 @@ export function render(root, ctx) {
 
     <section class="card">
       <h2>About</h2>
-      <p class="small">Home v1.4: one page for today across your apps, plus to-dos.
+      <p class="small">Home v1.5: one page for today across your apps, plus to-dos.
         <a href="https://github.com/ShadyKadry/shadykadry.github.io">Source on GitHub</a> (MIT).</p>
     </section>`;
 
@@ -76,6 +83,7 @@ export function render(root, ctx) {
       ctx.update((st) => { st.links = (st.links ?? []).filter((l) => l.id !== el.dataset.id); }, 'Link removed');
     },
     export: () => download(`home-${ctx.today()}.json`, exportJSON(state)),
+    'export-ai': () => download(`all-my-data-for-ai-${ctx.today()}.md`, allForAI(collect(), ctx.today()), 'text/markdown'),
     reset() {
       if (confirm('Delete all to-dos on this device? (Synced copies follow on the next sync.)')) ctx.replace(defaultState(), 'All to-dos deleted');
     },

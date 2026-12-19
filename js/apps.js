@@ -14,6 +14,7 @@ export const APPS = {
   shift: { name: 'Shift Rhythm', url: '/shift-rhythm/', key: 'shift-rhythm:v1', about: 'Sleep, roster, habits, people' },
   study: { name: 'Exam Study', url: '/cloud-study/', key: 'cloud-study:v1', about: 'ITIL 5 and Google Cloud' },
   reading: { name: 'Reading Log', url: '/reading-log/', key: 'reading-log:v1', about: 'Books and pages' },
+  workout: { name: 'Workout Log', url: '/workout-log/', key: 'workout-log:v1', about: 'Sets, records, progress' },
 };
 
 /** The other apps' modules this page imports (the service worker caches them for offline use). */
@@ -127,4 +128,13 @@ export async function readingSummary(doc, today) {
     title: b.title, author: b.author, page: currentPage(b, doc.sessions || []), pages: b.pages,
     pct: progress(b, doc.sessions || []), finish: finishEstimate(b, doc.sessions || [], today),
   }));
+}
+
+/** Workouts this week (Monday to Sunday) against the weekly goal: { done, goal, training } or null. */
+export function workoutWeek(doc, today) {
+  if (!doc?.workouts) return null;
+  const d = new Date(`${today}T12:00:00Z`);
+  const monday = addDays(today, -((d.getUTCDay() + 6) % 7));
+  const done = doc.workouts.filter((w) => w.date >= monday && w.date <= today).length;
+  return { done, goal: doc.settings?.weeklyGoal || 3, training: Boolean(doc.active) };
 }

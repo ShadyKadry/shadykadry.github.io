@@ -7,7 +7,7 @@ import { todoItem, addTodoForm } from '../components.js';
 import { initials } from '../links.js';
 import { dailyCard, checkinValues } from './daily.js';
 import { appStreaks, dailyGoals } from '../daily.js';
-import { APPS, readApp, workSummary, habitSummary, peopleSummary, studySummary, readingSummary } from '../apps.js';
+import { APPS, readApp, workoutWeek, workSummary, habitSummary, peopleSummary, studySummary, readingSummary } from '../apps.js';
 
 /** The app launcher: one tile per app, with a live hint filled in once each summary loads. */
 function launcher(links) {
@@ -126,6 +126,8 @@ export function render(root, ctx) {
   study.then((s) => s && setHint(root, 'study', withStreak(streaks.study, goalOf('study') ? `${goalOf('study').progress} cards` : s.reviewsDue + s.cardsDue ? `${s.reviewsDue + s.cardsDue} due` : 'Nothing due'))).catch(() => {});
   const reading = readingSummary(readApp('reading'), today);
   reading.then((b) => b && setHint(root, 'reading', withStreak(streaks.reading, goalOf('read') ? `${goalOf('read').progress} pages` : b[0] ? `p. ${b[0].page}` : 'No book yet'))).catch(() => {});
+  const wk = workoutWeek(readApp('workout'), today);
+  if (wk) setHint(root, 'workout', wk.training ? 'Workout in progress' : `${wk.done}/${wk.goal} this week${wk.done >= wk.goal ? ' ✓' : ''}`);
   fill('work', work, workCard);
   fill('habits', habitSummary(shift, today), habitsCard);
   fill('people', peopleSummary(shift, today), peopleCard);

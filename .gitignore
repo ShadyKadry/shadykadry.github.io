@@ -8,3 +8,4 @@ Thumbs.db
 _site/
 home-*.json
 !.env.example
+all-my-data-for-ai-*.md
