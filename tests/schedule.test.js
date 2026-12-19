@@ -1,0 +1,72 @@
+// Runs in Europe/Berlin time, like the server container.
+process.env.TZ = 'Europe/Berlin';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseShifts, remindersFor, dueNow, dayKey, at, messageFor } from '../server/schedule.mjs';
+
+const ev = (day, start, end, endDay = day) => `BEGIN:VEVENT
+UID:x
+DTSTART;TZID=Europe/Berlin:${day.replaceAll('-', '')}T${start.replace(':', '')}00
+DTEND;TZID=Europe/Berlin:${endDay.replaceAll('-', '')}T${end.replace(':', '')}00
+SUMMARY:shift
+END:VEVENT
+`;
+const cal = (...events) => parseShifts(`BEGIN:VCALENDAR\n${events.join('')}END:VCALENDAR\n`);
+const hm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const times = (day, shifts, prefs) => remindersFor(day, shifts, prefs).map((r) => `${r.kind} ${hm(r.at)}`);
+
+test('parses the feed', () => {
+  const s = cal(ev('2026-12-14', '06:00', '14:00'));
+  assert.equal(s.length, 1);
+  assert.equal(hm(s[0].start), '06:00');
+  assert.equal(s[0].start.getDate(), 14);
+});
+
+test('day off: 20:30, saver 22:30', () => {
+  assert.deepEqual(times('2026-12-19', []), ['checkin 20:30', 'saver 22:30']);
+});
+
+test('early shift tomorrow: 19:30', () => {
+  assert.deepEqual(times('2026-12-19', cal(ev('2026-12-20', '06:00', '14:00'))), ['checkin 19:30', 'saver 21:30']);
+});
+
+test('late shift: after it ends', () => {
+  assert.deepEqual(times('2026-12-19', cal(ev('2026-12-19', '14:00', '22:00'))), ['checkin 22:30', 'saver 00:30']);
+});
+
+test('night shift: before you leave, no saver during work', () => {
+  assert.deepEqual(times('2026-12-19', cal(ev('2026-12-19', '22:00', '06:00', '2026-12-20'))), ['checkin 20:30']);
+});
+
+test('long night 18-06: two hours before', () => {
+  assert.deepEqual(times('2026-12-19', cal(ev('2026-12-19', '18:00', '06:00', '2026-12-20'))), ['checkin 16:00']);
+});
+
+test('fixed time, saver off, paused', () => {
+  assert.deepEqual(times('2026-12-19', cal(ev('2026-12-19', '14:00', '22:00')), { mode: 'fixed', time: '21:00', saver: false }), ['checkin 21:00']);
+  assert.deepEqual(times('2026-12-19', [], { mode: 'off' }), []);
+});
+
+test('saver never after 01:30', () => {
+  assert.deepEqual(times('2026-12-19', [], { mode: 'fixed', time: '00:30' }), ['checkin 00:30', 'saver 01:30']);
+});
+
+test('dueNow sends once, only without a check-in, saver only with a streak', () => {
+  const doc = { devices: { a: {} }, prefs: {}, lastCheckin: '2026-12-18', streak: 3 };
+  const sent = new Set();
+  const now = at('2026-12-19', '20:31');
+  assert.equal(dayKey(now), '2026-12-19');
+  assert.deepEqual(dueNow(now, doc, [], sent).map((r) => r.kind), ['checkin']);
+  sent.add('2026-12-19:checkin');
+  assert.deepEqual(dueNow(now, doc, [], sent), []);
+  assert.deepEqual(dueNow(at('2026-12-19', '22:31'), doc, [], sent).map((r) => r.kind), ['saver']);
+  assert.deepEqual(dueNow(at('2026-12-19', '22:31'), { ...doc, streak: 0 }, [], sent), []);
+  assert.deepEqual(dueNow(now, { ...doc, lastCheckin: '2026-12-19' }, [], new Set()), []);
+  assert.deepEqual(dueNow(at('2026-12-19', '21:30'), doc, [], new Set()), [], 'more than 45 min late: skip');
+  assert.deepEqual(dueNow(now, { ...doc, devices: {} }, [], new Set()), []);
+});
+
+test('messages', () => {
+  assert.match(messageFor('checkin', { streak: 5 }).body, /5-day/);
+  assert.match(messageFor('saver', { streak: 5, freezes: 1 }).title, /5-day streak ends/);
+});

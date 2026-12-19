@@ -14,6 +14,7 @@
     { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
   "shortcuts": [
+    { "name": "Check in", "url": "/#/daily" },
     { "name": "To-dos", "url": "/#/todos" },
     { "name": "Shift Rhythm", "url": "/shift-rhythm/" },
     { "name": "Exam Study", "url": "/cloud-study/" }

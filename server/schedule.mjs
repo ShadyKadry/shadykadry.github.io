@@ -1,0 +1,115 @@
+// When to send today's reminders, from the shift calendar (pure, tested).
+//
+// All times are local wall-clock times: the container runs with
+// TZ=Europe/Berlin, the same zone as the calendar feed.
+//
+// Rules ("smart" mode):
+// - Usual time: prefs.time (default 20:30).
+// - Early shift tomorrow (starts before 08:00): 19:30 at the latest, you go to bed early.
+// - Working (or commuting) at that time:
+//   - a shift starting in the afternoon/evening (from 15:00): 2 hours before it starts;
+//   - otherwise: 30 minutes after it ends.
+// - Streak saver: 2 hours after the first one, not after 01:30, and never
+//   while you're at work.
+// "fixed" mode: prefs.time every day, saver 2 hours later. "off": nothing.
+
+export const DAY_STARTS_AT = 4;
+const COMMUTE_MIN = 60; // before a shift: getting ready + travel
+const AFTER_MIN = 45;   // after a shift: travel home
+
+const pad = (n) => String(n).padStart(2, '0');
+export const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** The check-in day for a moment: before 04:00 counts as the day before. */
+export const dayKey = (now) => isoOf(new Date(now.getTime() - DAY_STARTS_AT * 3600_000));
+
+/** Local Date for ISO day + "HH:MM" (+ extra minutes). */
+export function at(iso, hhmm, plusMin = 0) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const [h, mi] = hhmm.split(':').map(Number);
+  return new Date(y, m - 1, d, h, mi + plusMin);
+}
+
+const addMin = (date, min) => new Date(date.getTime() + min * 60_000);
+
+/** Shifts from the Shift Rhythm .ics feed: [{ start, end, summary }]. */
+export function parseShifts(ics) {
+  const shifts = [];
+  const text = String(ics || '').replace(/\r?\n[ \t]/g, ''); // unfold lines
+  for (const block of text.split('BEGIN:VEVENT').slice(1)) {
+    const get = (name) => block.match(new RegExp(`^${name}(?:;[^:\\n]*)?:(.*)$`, 'm'))?.[1]?.trim();
+    const parse = (v) => {
+      const m = v?.match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d))?/);
+      return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0)) : null;
+    };
+    const start = parse(get('DTSTART'));
+    const end = parse(get('DTEND'));
+    if (start && end && get('DTSTART')?.includes('T')) shifts.push({ start, end, summary: get('SUMMARY') || '' });
+  }
+  return shifts.sort((a, b) => a.start - b.start);
+}
+
+/** The shift you're at (or travelling to/from) at this moment, if any. */
+export function busyAt(shifts, moment) {
+  return shifts.find((s) => moment >= addMin(s.start, -COMMUTE_MIN) && moment < addMin(s.end, AFTER_MIN)) ?? null;
+}
+
+/**
+ * Today's reminders: [{ kind: 'checkin' | 'saver', at: Date }].
+ * day is the check-in day (ISO), prefs = { mode, time, saver }.
+ */
+export function remindersFor(day, shifts, prefs = {}) {
+  const mode = prefs.mode || 'smart';
+  if (mode === 'off') return [];
+  const time = /^\d\d:\d\d$/.test(prefs.time || '') ? prefs.time : '20:30';
+  // A time before 04:00 means the night after (the day runs until 04:00).
+  let first = at(day, time, Number(time.slice(0, 2)) < DAY_STARTS_AT ? 24 * 60 : 0);
+  if (mode === 'smart') {
+    const tomorrow = isoOf(addMin(at(day, '12:00'), 24 * 60));
+    const earlyTomorrow = shifts.some((s) => isoOf(s.start) === tomorrow && s.start.getHours() < 8);
+    const cap = at(day, '19:30');
+    if (earlyTomorrow && first > cap) first = cap;
+    const shift = busyAt(shifts, first);
+    if (shift) {
+      first = shift.start.getHours() >= 15 && isoOf(shift.start) === day ? addMin(shift.start, -120) : addMin(shift.end, 30);
+    }
+  }
+  const out = [{ kind: 'checkin', at: first }];
+  if (prefs.saver !== false) {
+    let saver = addMin(first, 120);
+    const latest = at(day, '01:30', 24 * 60);
+    if (saver > latest) saver = latest;
+    if (saver > first && !busyAt(shifts, saver)) out.push({ kind: 'saver', at: saver });
+  }
+  // A check-in day ends at 04:00 the next morning.
+  const dayEnd = at(day, '04:00', 24 * 60);
+  return out.filter((r) => r.at < dayEnd);
+}
+
+/** The notification for a reminder, given what's in reminders.json. */
+export function messageFor(kind, doc) {
+  const n = doc?.streak || 0;
+  if (kind === 'saver') {
+    return {
+      title: `🔥 Your ${n}-day streak ends tonight`,
+      body: doc?.freezes ? `Check in before 04:00 to keep it (or a freeze covers it, you have ${doc.freezes}).` : 'Check in before 04:00 to keep it. Ten seconds.',
+      url: '/#/daily', tag: 'daily',
+    };
+  }
+  return {
+    title: 'How was today?',
+    body: n ? `🔥 ${n}-day streak. Ten seconds to check in.` : 'Ten seconds: tap a face and keep the habit going.',
+    url: '/#/daily', tag: 'daily',
+  };
+}
+
+/**
+ * What to send now: the reminders that are due (at most `graceMin` late),
+ * not sent yet and still needed (no check-in today; the saver only with a streak).
+ */
+export function dueNow(now, doc, shifts, sent, graceMin = 45) {
+  const day = dayKey(now);
+  if (!doc || doc.lastCheckin === day || !Object.keys(doc.devices || {}).length) return [];
+  return remindersFor(day, shifts, doc.prefs).filter((r) => now >= r.at && now - r.at < graceMin * 60_000
+    && !sent.has(`${day}:${r.kind}`) && (r.kind === 'checkin' || doc.streak > 0)).map((r) => ({ ...r, day }));
+}

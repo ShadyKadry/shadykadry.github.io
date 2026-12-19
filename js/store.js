@@ -14,6 +14,8 @@ export function defaultState() {
     settings: { theme: 'auto' },
     todos: [],                    // see todos.js
     links: [],                    // your own launcher tiles, see links.js
+    checkins: {},                 // daily check-ins by day, see daily.js
+    tags: null,                   // your check-in tags (null = the defaults)
   };
 }
 
@@ -25,6 +27,8 @@ export function migrate(doc) {
   const merged = { ...base, ...doc, settings: { ...base.settings, ...doc.settings } };
   if (!Array.isArray(merged.todos)) throw new Error('Backup field "todos" is not a list.');
   if (!Array.isArray(merged.links)) merged.links = [];
+  if (!merged.checkins || typeof merged.checkins !== 'object' || Array.isArray(merged.checkins)) merged.checkins = {};
+  if (merged.tags !== null && !Array.isArray(merged.tags)) merged.tags = null;
   return merged;
 }
 

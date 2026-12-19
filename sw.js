@@ -5,14 +5,14 @@
 // shadykadry.github.io. It only answers for Home's own files and the other
 // apps' modules Home imports; every other request (each app's own pages and
 // files) is left alone, so each app keeps working with its own worker.
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.3.0';
 const CACHE = `home-${VERSION}`;
 const OWN = [
   '/', '/index.html', '/manifest.webmanifest', '/css/styles.css',
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/calendar.svg', '/icons/todos.svg',
   '/js/app.js', '/js/store.js', '/js/dates.js', '/js/ui.js', '/js/todos.js', '/js/apps.js', '/js/components.js',
-  '/js/sync.js', '/js/crypto.js', '/js/links.js',
-  '/js/views/home.js', '/js/views/todos.js', '/js/views/settings.js',
+  '/js/sync.js', '/js/crypto.js', '/js/links.js', '/js/daily.js', '/js/remind.js',
+  '/js/views/home.js', '/js/views/daily.js', '/js/views/todos.js', '/js/views/settings.js',
 ];
 // FOREIGN_MODULES from js/apps.js (a worker can't import it), plus the apps' icons for the launcher.
 const FOREIGN = [
@@ -51,4 +51,36 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() => caches.match(url.pathname).then((hit) => hit || (event.request.mode === 'navigate' ? caches.match('/') : Response.error()))),
   );
+});
+
+// Daily reminders from the home server (see js/remind.js and server/).
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data?.text() };
+  }
+  event.waitUntil(self.registration.showNotification(data.title || 'How was today?', {
+    body: data.body || 'Ten seconds: tap a face and keep the habit going.',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: data.tag || 'daily',
+    renotify: true,
+    data: { url: data.url || '/#/daily' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || '/#/daily', self.location.origin).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const home = wins.find((w) => new URL(w.url).pathname === '/');
+    if (home) {
+      await home.focus();
+      return home.navigate(url).catch(() => null);
+    }
+    return self.clients.openWindow(url);
+  })());
 });

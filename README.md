@@ -17,6 +17,7 @@ It is the front door to the other apps, which stay separate:
 | Screen | What you get |
 |--------|--------------|
 | **Today** | **App launcher** at the top: tap Shift Rhythm, Exam Study, Reading Log, To-dos or Google Calendar, each with a live hint (today’s shift, cards due, the page you’re on, open to-dos). Every app has a Home button in its top bar to come back. Then **Work:** today's shift and times, alarm and leave-for-work time, sleep tips, the next 7 days, and this month's scheduled hours (night, Sunday, holiday). **To-dos** due today or overdue, with a quick-add box. **Habits** for today with targets by shift type. **Study:** exam, days to go, reviews and flashcards due. **Reading:** books in progress and when you'll finish. **People** you're overdue to contact. Each card opens its app. |
+| **Daily** | A ten-second **check-in** (mood, tags, note) that keeps a **🔥 streak**, with **freezes** for rough shift weeks, **today’s goals** across the apps, a 5-week mood grid, what goes with your better days, and **reminders** on your phone. |
 | **To-dos** | Everything open, grouped: overdue, today, coming up, someday; plus done in the last 7 days. Filter by list (Work, Personal, Study, Home). Edit, delete, untick. |
 | **Settings** | **Your links** (your own tiles for any website, e.g. a reader or a work portal), which apps are used in this browser, sync status, theme, backup. |
 
@@ -34,6 +35,9 @@ All the apps are served from the same site (`shadykadry.github.io/<app>/`), so t
 - **Sync, nothing to set up.** When Shift Rhythm's sync is on in the same browser, Home uses the same secret GitHub gist, token and passphrase, and keeps its data in its own file, `home.json`, encrypted the same way. It syncs on start, when you come back to the page, and a few seconds after each change. Newest copy wins. A device with the wrong passphrase never uploads.
 - **Backups.** A home server downloads the gist's files every night into its versioned backup.
 - **Offline.** A service worker at the site root caches Home's files and the other apps' modules it imports. It answers only for those paths and leaves everything else alone, so each app keeps its own offline worker.
+
+## Daily reminders
+Notifications come from a small service on a home server ([`server/`](server/README.md)): it reads `reminders.json` and the shift calendar from the sync gist and sends a Web Push at a time that fits the shift (20:30 on a day off, 19:30 before an early shift, after a late shift, before a night shift), only if you haven’t checked in yet. `reminders.json` holds only push addresses, reminder settings, the last check-in day and the streak; moods, tags and notes stay in the encrypted `home.json`.
 
 ## Install on your phone
 Open [shadykadry.github.io](https://shadykadry.github.io/) in Chrome → menu → **Install app** (or *Add to Home screen*). One icon for everything; long-press it for shortcuts to To-dos, Shift Rhythm and Exam Study.

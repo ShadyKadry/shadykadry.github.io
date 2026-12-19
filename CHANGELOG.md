@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 (2026-12-19)
+- **Daily check-in** (Daylio style): tap a face, pick tags, optional note. Ten seconds. At the top of Today and on the new **Daily** page.
+- **Streak** (Duolingo style): 🔥 in the top bar, milestones with a small celebration, and **streak freezes** (one per 7 days in a row, hold 2) so a rough shift week doesn’t break it. A day runs until 04:00.
+- **Today’s goals** from your apps: check in, read a few pages, study, log a habit.
+- **Last 5 weeks** mood grid and **what makes a good day** (average mood with and without each tag).
+- **Reminders** as phone notifications from the home server (`server/`), timed around your shift, only if you haven’t checked in, plus a streak saver later.
+
 ## 1.2.0 (2026-12-13)
 - **Your links**: add tiles to Today for any website or tool (Settings → Your links, or an `#/add-link?name=…&url=…` address that asks first). Saved in your own data and synced, never in the code.
 
