@@ -5,7 +5,7 @@
 // shadykadry.github.io. It only answers for Home's own files and the other
 // apps' modules Home imports; every other request (each app's own pages and
 // files) is left alone, so each app keeps working with its own worker.
-const VERSION = 'v1.3.0';
+const VERSION = 'v1.4.0';
 const CACHE = `home-${VERSION}`;
 const OWN = [
   '/', '/index.html', '/manifest.webmanifest', '/css/styles.css',

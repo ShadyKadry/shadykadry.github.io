@@ -6,6 +6,7 @@ import { groupTodos } from '../todos.js';
 import { todoItem, addTodoForm } from '../components.js';
 import { initials } from '../links.js';
 import { dailyCard, checkinValues } from './daily.js';
+import { appStreaks, dailyGoals } from '../daily.js';
 import { APPS, readApp, workSummary, habitSummary, peopleSummary, studySummary, readingSummary } from '../apps.js';
 
 /** The app launcher: one tile per app, with a live hint filled in once each summary loads. */
@@ -118,10 +119,13 @@ export function render(root, ctx) {
   setHint(root, 'calendar', 'Google Calendar');
   const work = workSummary(shift, today);
   work.then((w) => w && setHint(root, 'shift', w.shift ? `${w.shift.code} ${w.shift.start}–${w.shift.end}` : w.code === 'U' ? 'Vacation' : 'Day off')).catch(() => {});
+  const streaks = appStreaks({ study: readApp('study'), reading: readApp('reading') }, today);
+  const goalOf = (id) => dailyGoals({ checkedIn: false, study: readApp('study'), reading: readApp('reading') }, today).find((g) => g.id === id);
+  const withStreak = (x, text) => (x?.current ? `🔥${x.current} · ${text}` : text);
   const study = studySummary(readApp('study'), today);
-  study.then((s) => s && setHint(root, 'study', s.reviewsDue + s.cardsDue ? `${s.reviewsDue + s.cardsDue} due` : s.cardsNew ? `${s.cardsNew} new cards` : 'Nothing due')).catch(() => {});
+  study.then((s) => s && setHint(root, 'study', withStreak(streaks.study, goalOf('study') ? `${goalOf('study').progress} cards` : s.reviewsDue + s.cardsDue ? `${s.reviewsDue + s.cardsDue} due` : 'Nothing due'))).catch(() => {});
   const reading = readingSummary(readApp('reading'), today);
-  reading.then((b) => b?.[0] && setHint(root, 'reading', b[0].pages ? `p. ${b[0].page} of ${b[0].pages}` : `p. ${b[0].page}`)).catch(() => {});
+  reading.then((b) => b && setHint(root, 'reading', withStreak(streaks.reading, goalOf('read') ? `${goalOf('read').progress} pages` : b[0] ? `p. ${b[0].page}` : 'No book yet'))).catch(() => {});
   fill('work', work, workCard);
   fill('habits', habitSummary(shift, today), habitsCard);
   fill('people', peopleSummary(shift, today), peopleCard);

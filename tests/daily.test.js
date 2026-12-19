@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dayKey, streakInfo, makeCheckin, tagInsights, dailyGoals, milestone, nextMilestone, lastDays } from '../js/daily.js';
+import { dayKey, streakInfo, makeCheckin, tagInsights, dailyGoals, appStreaks, milestone, nextMilestone, lastDays } from '../js/daily.js';
 import { addDays } from '../js/dates.js';
 
 const c = (mood = 4, tags = []) => ({ mood, tags, note: '', at: 0 });
@@ -73,14 +73,23 @@ test('lastDays and insights', () => {
   assert.equal(ins.find((i) => i.tag === 'tired').diff, -3);
 });
 
-test('dailyGoals only lists apps in use', () => {
+test('dailyGoals only lists apps in use, with each app target', () => {
   const t = '2026-12-19';
   assert.deepEqual(dailyGoals({ checkedIn: false }, t).map((g) => g.id), ['checkin']);
   const g = dailyGoals({
     checkedIn: true,
-    reading: { books: [{}], sessions: [{ date: t }] },
-    study: { cards: { a: { last: '2026-12-18' } }, sessions: [] },
+    reading: { books: [{}], settings: { dailyGoal: 10 }, sessions: [{ date: t, pages: 4 }, { date: t, pages: 7 }] },
+    study: { settings: { dailyCards: 15 }, studyLog: { [t]: 3 }, sessions: [] },
     shift: { habits: [{}], habitLog: { [t]: { h1: 1 } } },
   }, t);
-  assert.deepEqual(g.map((x) => [x.id, x.done]), [['checkin', true], ['read', true], ['study', false], ['habit', true]]);
+  assert.deepEqual(g.map((x) => [x.id, x.done, x.progress ?? null]), [['checkin', true, null], ['read', true, '10/10'], ['study', false, '3/15'], ['habit', true, null]]);
+});
+
+test('appStreaks use the same freeze rules', () => {
+  const sessions = [];
+  for (let k = 0; k < 10; k++) if (k !== 7) sessions.push({ date: addDays('2026-12-01', k), pages: 5 });
+  const s = appStreaks({ reading: { books: [{}], sessions }, study: { studyLog: { '2026-12-09': 2 }, sessions: [{ date: '2026-12-10' }] } }, '2026-12-10');
+  assert.equal(s.reading.current, 9);
+  assert.equal(s.study.current, 2);
+  assert.equal(appStreaks({}, '2026-12-10').reading, null);
 });

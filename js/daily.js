@@ -116,18 +116,46 @@ export function tagInsights(checkins) {
   }).filter(Boolean).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
 }
 
+/** Pages read per day in Reading Log. */
+const readingByDay = (reading) => (reading?.sessions || []).reduce((m, x) => ({ ...m, [x.date]: (m[x.date] || 0) + (x.pages || 0) }), {});
+
+/** Study days in Exam Study: cards answered (studyLog) or a session logged. */
+function studyByDay(study) {
+  const m = { ...(study?.studyLog || {}) };
+  const sessions = [...(study?.sessions || []), ...Object.values(study?.shelf || {}).flatMap((x) => x.sessions || [])];
+  for (const x of sessions) m[x.date] = Math.max(m[x.date] || 0, 1);
+  return m;
+}
+
+/**
+ * The other apps' streaks, worked out with the same rules (freezes
+ * included), from their data in this browser: { reading, study } or null each.
+ */
+export function appStreaks({ study, reading }, today) {
+  const asDays = (m) => Object.fromEntries(Object.entries(m).filter(([, v]) => v > 0));
+  return {
+    reading: reading?.books?.length ? streakInfo(asDays(readingByDay(reading)), today) : null,
+    study: study ? streakInfo(asDays(studyByDay(study)), today) : null,
+  };
+}
+
 /**
  * Today's goals from all the apps (read-only): the check-in, plus whatever
- * you actually use. Each: { id, label, done, href }.
+ * you actually use, with each app's own daily target.
+ * Each: { id, label, done, href, progress? }.
  */
 export function dailyGoals({ checkedIn, shift, study, reading }, today) {
   const goals = [{ id: 'checkin', label: 'Check in', done: checkedIn, href: '#/daily' }];
   if (reading?.books?.length) {
-    goals.push({ id: 'read', label: 'Read a few pages', done: (reading.sessions || []).some((s) => s.date === today), href: '/reading-log/' });
+    const goal = reading.settings?.dailyGoal || 10;
+    const pages = readingByDay(reading)[today] || 0;
+    goals.push({ id: 'read', label: `Read ${goal} pages`, progress: `${Math.min(pages, goal)}/${goal}`, done: pages >= goal, href: '/reading-log/' });
   }
   if (study) {
-    const cards = Object.values(study.cards || {}).some((c) => c.last === today);
-    goals.push({ id: 'study', label: 'Study', done: cards || (study.sessions || []).some((s) => s.date === today), href: '/cloud-study/' });
+    const goal = study.settings?.dailyCards || 15;
+    const cards = study.studyLog?.[today] || 0;
+    const session = (study.sessions || []).some((x) => x.date === today);
+    goals.push({ id: 'study', label: `${goal} cards`, progress: `${Math.min(cards, goal)}/${goal}`, done: cards >= goal || session, href: '/cloud-study/#/cards' });
   }
   if (shift?.habits?.length) {
     const log = shift.habitLog?.[today] || {};

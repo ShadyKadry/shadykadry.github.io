@@ -174,7 +174,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     // Other apps may have changed (a logged habit, a new shift): show that too.
     if (!document.activeElement?.matches('input, textarea, select')) render();
-    syncNow({ quiet: true });
+    syncNow({ quiet: true }).then(() => reminders.publish(ctx)).catch((err) => console.warn('Reminders not updated', err));
   }
 });
 
