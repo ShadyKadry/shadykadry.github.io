@@ -5,6 +5,7 @@ import { fmtDate } from '../dates.js';
 import { groupTodos } from '../todos.js';
 import { todoItem, addTodoForm } from '../components.js';
 import { initials } from '../links.js';
+import { dailyCard, checkinValues } from './daily.js';
 import { APPS, readApp, workSummary, habitSummary, peopleSummary, studySummary, readingSummary } from '../apps.js';
 
 /** The app launcher: one tile per app, with a live hint filled in once each summary loads. */
@@ -88,6 +89,7 @@ export function render(root, ctx) {
   const now = [...g.overdue, ...g.today];
   root.innerHTML = `
     <h1>${fmtDate(today, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+    <section class="card wide daily-card">${dailyCard(ctx)}</section>
     ${launcher(ctx.state.links ?? [])}
     <section class="card wide" data-card="work"><h2>Work today</h2><p class="muted">Loading…</p></section>
     <section class="card wide">
@@ -127,5 +129,5 @@ export function render(root, ctx) {
   fill('reading', reading, readingCard);
 
   onAction(root, { toggle: (el) => ctx.toggleTodo(el.dataset.id) });
-  onForm(root, { 'add-todo': (v, form) => ctx.addTodo(v, form) });
+  onForm(root, { 'add-todo': (v, form) => ctx.addTodo(v, form), checkin: (v, form) => ctx.checkin(checkinValues(v, form)) });
 }

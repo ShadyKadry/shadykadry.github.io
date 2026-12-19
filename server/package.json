@@ -1,0 +1,8 @@
+{
+  "name": "home-reminders",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Sends Home's daily check-in reminders as Web Push notifications. Runs on the home server.",
+  "dependencies": { "web-push": "^3.6.7" }
+}

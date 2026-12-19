@@ -7,11 +7,14 @@ import * as sync from './sync.js';
 import { makeTodo, toggleTodo, nextDayOff, nextWorkDay } from './todos.js';
 import { readApp, daysOffFrom } from './apps.js';
 import { makeLink, parseAddLink } from './links.js';
+import { dayKey, makeCheckin, streakInfo, milestone } from './daily.js';
+import * as reminders from './remind.js';
+import * as daily from './views/daily.js';
 import * as home from './views/home.js';
 import * as todos from './views/todos.js';
 import * as settings from './views/settings.js';
 
-const views = { home, todos, settings };
+const views = { home, daily, todos, settings };
 const SYNC_FILE = 'home.json';
 const state = load();
 const main = document.getElementById('app');
@@ -69,6 +72,22 @@ const ctx = {
     const wasDone = state.todos.find((t) => t.id === id)?.done;
     ctx.update((s) => { s.todos = toggleTodo(s.todos, id, today, uid, isOff()); }, wasDone ? 'Back on the list' : 'Done ✓');
   },
+  /** The check-in day: before 04:00 still counts as yesterday. */
+  checkinDay: () => dayKey(new Date()),
+  checkin(values) {
+    const day = ctx.checkinDay();
+    let entry;
+    try {
+      entry = makeCheckin(values);
+    } catch (err) {
+      toast(err.message);
+      return;
+    }
+    const isNew = !state.checkins[day];
+    ctx.update((s) => { s.checkins[day] = entry; }, isNew ? null : 'Check-in updated');
+    if (isNew) celebrate(streakInfo(state.checkins, day).current);
+    reminders.publish(ctx).catch((err) => console.warn('Reminders not updated', err));
+  },
   syncStatus: () => ({ on: Boolean(sync.sharedConfig()), ...syncState }),
   syncNow: () => syncNow(),
 };
@@ -77,7 +96,30 @@ function applyTheme() {
   document.documentElement.dataset.theme = state.settings.theme || 'auto';
 }
 
+/** A short full-screen "🔥 12" after a check-in, bigger on milestones. */
+function celebrate(n) {
+  const el = document.getElementById('celebrate');
+  const m = milestone(n);
+  el.innerHTML = `<div class="celebrate-box${m ? ' milestone' : ''}"><div class="celebrate-flame">🔥</div><div class="celebrate-n">${n}</div>
+    <div>${m ? `${m}-day milestone!` : n === 1 ? 'Day one. See you tomorrow.' : `${n} days in a row`}</div></div>`;
+  el.hidden = false;
+  el.onclick = () => { el.hidden = true; };
+  clearTimeout(celebrate.t);
+  celebrate.t = setTimeout(() => { el.hidden = true; }, m ? 3500 : 2400);
+}
+
+function renderStreakBadge() {
+  const el = document.getElementById('streak');
+  if (!el) return;
+  const s = streakInfo(state.checkins, ctx.checkinDay());
+  el.hidden = !s.total;
+  el.classList.toggle('pending', !s.doneToday);
+  el.title = s.doneToday ? `${s.current}-day streak` : s.atRisk ? `Check in today to keep your ${s.current}-day streak` : 'Check in today';
+  el.querySelector('span:last-child').textContent = s.current;
+}
+
 function render() {
+  renderStreakBadge();
   const route = currentRoute();
   for (const link of document.querySelectorAll('.nav a')) {
     link.toggleAttribute('aria-current', link.getAttribute('href') === `#/${route}`);
@@ -110,7 +152,7 @@ async function syncNow({ quiet = false } = {}) {
       save(state);
       applyTheme();
       changed = true;
-      if (!quiet) toast('Synced: loaded newer to-dos from your other device');
+      if (!quiet) toast('Synced: loaded newer data from your other device');
     } else if (!quiet) {
       toast(action === 'push' ? 'Synced: uploaded this device’s changes' : 'Already in sync');
     }
@@ -168,7 +210,7 @@ setInterval(() => {
 
 applyTheme();
 if (!handleAddLink()) render();
-syncNow({ quiet: true });
+syncNow({ quiet: true }).then(() => reminders.publish(ctx)).catch((err) => console.warn('Reminders not updated', err));
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Service worker not registered', err));

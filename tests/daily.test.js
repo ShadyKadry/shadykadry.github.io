@@ -1,0 +1,86 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { dayKey, streakInfo, makeCheckin, tagInsights, dailyGoals, milestone, nextMilestone, lastDays } from '../js/daily.js';
+import { addDays } from '../js/dates.js';
+
+const c = (mood = 4, tags = []) => ({ mood, tags, note: '', at: 0 });
+const run = (start, n, skip = []) => {
+  const out = {};
+  for (let k = 0; k < n; k++) { const d = addDays(start, k); if (!skip.includes(k)) out[d] = c(); }
+  return out;
+};
+
+test('dayKey: before 04:00 counts as the day before', () => {
+  assert.equal(dayKey(new Date(2026, 11, 19, 3, 59)), '2026-12-18');
+  assert.equal(dayKey(new Date(2026, 11, 19, 4, 0)), '2026-12-19');
+  assert.equal(dayKey(new Date(2026, 11, 19, 23, 30)), '2026-12-19');
+});
+
+test('streak counts days in a row; today not done yet keeps it', () => {
+  const ci = run('2026-12-10', 5); // 10..14
+  assert.equal(streakInfo(ci, '2026-12-14').current, 5);
+  const s = streakInfo(ci, '2026-12-15');
+  assert.equal(s.current, 5);
+  assert.equal(s.atRisk, true);
+  assert.equal(s.doneToday, false);
+});
+
+test('a missed day without a freeze resets the streak', () => {
+  const ci = run('2026-12-10', 5);
+  const s = streakInfo(ci, '2026-12-16');
+  assert.equal(s.current, 0);
+  assert.equal(s.best, 5);
+});
+
+test('7 days in a row earn a freeze that covers a missed day', () => {
+  const ci = run('2026-12-01', 10, [7]); // 1..7 done, 8 missed, 9..10 done
+  const s = streakInfo(ci, '2026-12-10');
+  assert.equal(s.current, 9);
+  assert.equal(s.freezes, 0);
+  assert.ok(s.frozen.has('2026-12-08'));
+});
+
+test('freezes cap at 2', () => {
+  const s = streakInfo(run('2026-11-01', 30), '2026-11-30');
+  assert.equal(s.freezes, 2);
+  assert.equal(s.current, 30);
+});
+
+test('empty and future data', () => {
+  assert.equal(streakInfo({}, '2026-12-19').current, 0);
+  assert.equal(streakInfo({ '2026-12-25': c() }, '2026-12-19').current, 0);
+});
+
+test('makeCheckin validates and cleans', () => {
+  assert.throws(() => makeCheckin({ mood: 0 }), /Pick/);
+  const x = makeCheckin({ mood: '4', tags: ['a', 'a', ' b ', ''], note: ' hi ' }, 1);
+  assert.deepEqual(x, { mood: 4, tags: ['a', 'b'], note: 'hi', at: 1 });
+});
+
+test('milestones', () => {
+  assert.equal(milestone(7), 7);
+  assert.equal(milestone(8), null);
+  assert.equal(nextMilestone(8), 14);
+});
+
+test('lastDays and insights', () => {
+  const ci = {};
+  for (let k = 0; k < 10; k++) ci[addDays('2026-12-01', k)] = c(k % 2 ? 5 : 2, k % 2 ? ['exercise'] : ['tired']);
+  assert.equal(lastDays(ci, '2026-12-10', 7).length, 7);
+  assert.equal(lastDays(ci, '2026-12-10', 7).at(-1).iso, '2026-12-10');
+  const ins = tagInsights(ci);
+  assert.equal(ins.find((i) => i.tag === 'exercise').diff, 3);
+  assert.equal(ins.find((i) => i.tag === 'tired').diff, -3);
+});
+
+test('dailyGoals only lists apps in use', () => {
+  const t = '2026-12-19';
+  assert.deepEqual(dailyGoals({ checkedIn: false }, t).map((g) => g.id), ['checkin']);
+  const g = dailyGoals({
+    checkedIn: true,
+    reading: { books: [{}], sessions: [{ date: t }] },
+    study: { cards: { a: { last: '2026-12-18' } }, sessions: [] },
+    shift: { habits: [{}], habitLog: { [t]: { h1: 1 } } },
+  }, t);
+  assert.deepEqual(g.map((x) => [x.id, x.done]), [['checkin', true], ['read', true], ['study', false], ['habit', true]]);
+});
