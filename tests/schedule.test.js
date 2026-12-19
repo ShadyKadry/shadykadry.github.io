@@ -15,6 +15,13 @@ const cal = (...events) => parseShifts(`BEGIN:VCALENDAR\n${events.join('')}END:V
 const hm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const times = (day, shifts, prefs) => remindersFor(day, shifts, prefs).map((r) => `${r.kind} ${hm(r.at)}`);
 
+test('Ts (on call) is ignored', () => {
+  const ics = 'BEGIN:VEVENT\nUID:shift-2026-12-20-Ts@shift-rhythm\nDTSTART;TZID=Europe/Berlin:20261220T060000\nDTEND;TZID=Europe/Berlin:20261220T140000\nSUMMARY:x\nEND:VEVENT\nBEGIN:VEVENT\nUID:shift-2026-12-21-F@shift-rhythm\nDTSTART;TZID=Europe/Berlin:20261221T060000\nDTEND;TZID=Europe/Berlin:20261221T140000\nSUMMARY:y\nEND:VEVENT\n';
+  const s = parseShifts(ics);
+  assert.deepEqual(s.map((x) => x.code), ['F']);
+  assert.deepEqual(times('2026-12-19', s), ['checkin 20:30', 'saver 22:30'], 'early Ts tomorrow does not pull the reminder earlier');
+});
+
 test('parses the feed', () => {
   const s = cal(ev('2026-12-14', '06:00', '14:00'));
   assert.equal(s.length, 1);
