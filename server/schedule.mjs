@@ -3,7 +3,7 @@
 // All times are local wall-clock times: the container runs with
 // TZ=Europe/Berlin, the same zone as the calendar feed.
 //
-// Rules ("smart" mode):
+// Rules ("smart" mode; Ts days count as normal days):
 // - Usual time: prefs.time (default 20:30).
 // - Early shift tomorrow (starts before 08:00): 19:30 at the latest, you go to bed early.
 // - Working (or commuting) at that time:
@@ -16,6 +16,8 @@
 export const DAY_STARTS_AT = 4;
 const COMMUTE_MIN = 60; // before a shift: getting ready + travel
 const AFTER_MIN = 45;   // after a shift: travel home
+/** Shift codes that don't move reminders: Ts is on call (a normal day unless called in). */
+export const IGNORED_CODES = ['Ts'];
 
 const pad = (n) => String(n).padStart(2, '0');
 export const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -44,7 +46,9 @@ export function parseShifts(ics) {
     };
     const start = parse(get('DTSTART'));
     const end = parse(get('DTEND'));
-    if (start && end && get('DTSTART')?.includes('T')) shifts.push({ start, end, summary: get('SUMMARY') || '' });
+    // UID looks like shift-2026-12-14-F@shift-rhythm: the code is after the date.
+    const code = get('UID')?.match(/^shift-\d{4}-\d\d-\d\d-([^@]+)@/)?.[1] ?? null;
+    if (start && end && get('DTSTART')?.includes('T') && !IGNORED_CODES.includes(code)) shifts.push({ start, end, code, summary: get('SUMMARY') || '' });
   }
   return shifts.sort((a, b) => a.start - b.start);
 }

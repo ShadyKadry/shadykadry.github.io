@@ -17,6 +17,7 @@ See [`schedule.mjs`](schedule.mjs) (tested in `../tests/schedule.test.js`):
 | Late shift (14–22) | 22:30, after you're home | 00:30 |
 | Night shift (22–06) | 20:30, before you leave | none (you're at work) |
 | Long night (18–06) | 16:00 | none |
+| Springer (Ts, on call) | like a normal day: 20:30 | 22:30 |
 
 "Same time every day" and "Pause" are set in Home → Daily → Reminders.
 A day runs until 04:00, the same as in Home.
