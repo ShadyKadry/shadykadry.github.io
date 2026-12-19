@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 (2026-12-19)
+- **Your streaks** on Daily: check-in, reading and studying side by side, with freezes.
+- Today's goals use each app's own target (“Read 10 pages 4/10”, “15 cards 3/15”); the tiles show 🔥 streak and progress.
+- The reminder mentions what's still open today (“Still open today: 📖 read and 🧠 cards”).
+
 ## 1.3.0 (2026-12-19)
 - **Daily check-in** (Daylio style): tap a face, pick tags, optional note. Ten seconds. At the top of Today and on the new **Daily** page.
 - **Streak** (Duolingo style): 🔥 in the top bar, milestones with a small celebration, and **streak freezes** (one per 7 days in a row, hold 2) so a rough shift week doesn’t break it. A day runs until 04:00.

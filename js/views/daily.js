@@ -4,7 +4,7 @@ import { esc, onAction, onForm, toast } from '../ui.js';
 import { fmtDate } from '../dates.js';
 import { readApp } from '../apps.js';
 import {
-  MOODS, DEFAULT_TAGS, moodOf, streakInfo, nextMilestone, lastDays, tagInsights, dailyGoals, FREEZE_EVERY, MAX_FREEZES,
+  MOODS, DEFAULT_TAGS, moodOf, streakInfo, nextMilestone, lastDays, tagInsights, dailyGoals, appStreaks, FREEZE_EVERY, MAX_FREEZES,
 } from '../daily.js';
 import { reminderCard, bindReminders } from '../remind.js';
 
@@ -32,11 +32,11 @@ const flame = (s) => `<span class="flame${s.doneToday ? '' : ' flame-off'}" aria
 
 function goalsList(goals) {
   return `<ul class="goals">${goals.map((g) => `<li class="${g.done ? 'done' : ''}"><a href="${g.href}">
-    <span aria-hidden="true">${g.done ? '✅' : '⬜'}</span> ${esc(g.label)}</a></li>`).join('')}</ul>`;
+    <span aria-hidden="true">${g.done ? '✅' : '⬜'}</span> ${esc(g.label)}${g.progress && !g.done ? ` <span class="muted">${g.progress}</span>` : ''}</a></li>`).join('')}</ul>`;
 }
 
 export function todaysGoals(ctx, s) {
-  return dailyGoals({ checkedIn: s.doneToday, shift: readApp('shift'), study: readApp('study'), reading: readApp('reading') }, ctx.checkinDay());
+  return dailyGoals({ checkedIn: s.doneToday, shift: readApp('shift'), study: readApp('study'), reading: readApp('reading') }, ctx.today());
 }
 
 /** The card at the top of Today. */
@@ -67,6 +67,20 @@ export function dailyCard(ctx) {
 
 const moodClass = (c) => (c ? `m${c.mood}` : '');
 
+/** All your streaks side by side: check-in, reading, studying. */
+function streaksCard(ctx, s) {
+  const apps = appStreaks({ study: readApp('study'), reading: readApp('reading') }, ctx.today());
+  const row = (label, href, x, unit) => `<a class="streak-row" href="${href}">
+    <span class="flame${x.doneToday ? '' : ' flame-off'}" aria-hidden="true">🔥</span><strong>${x.current}</strong>
+    <span>${esc(label)}</span><span class="small ${x.atRisk ? 'risk' : 'muted'}">${x.doneToday ? `done today` : x.atRisk ? `${unit} today to keep it` : x.current ? '' : 'start today'}${x.freezes ? ` · ❄️ ${x.freezes}` : ''}</span></a>`;
+  const rows = [
+    row('Check-in', '#/daily', s, 'check in'),
+    apps.reading && row('Reading', '/reading-log/', apps.reading, 'read a page'),
+    apps.study && row('Studying', '/cloud-study/#/cards', apps.study, 'do a card'),
+  ].filter(Boolean);
+  return rows.length > 1 ? `<section class="card"><h2>Your streaks</h2><div class="streak-rows">${rows.join('')}</div></section>` : '';
+}
+
 export function render(root, ctx) {
   const { state } = ctx;
   const day = ctx.checkinDay();
@@ -92,6 +106,8 @@ export function render(root, ctx) {
       ${checkinForm(state, today)}
       ${today ? '<div class="buttons"><button class="btn btn-small btn-ghost btn-danger" data-action="delete-today">Remove today’s check-in</button></div>' : ''}
     </section>
+
+    ${streaksCard(ctx, s)}
 
     ${goals.length > 1 ? `<section class="card"><h2>Today’s goals</h2>${goalsList(goals)}
       <p class="small muted">Only the check-in keeps the streak. The rest come from your apps when you use them today.</p></section>` : ''}

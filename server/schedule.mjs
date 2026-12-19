@@ -87,8 +87,10 @@ export function remindersFor(day, shifts, prefs = {}) {
 }
 
 /** The notification for a reminder, given what's in reminders.json. */
-export function messageFor(kind, doc) {
+export function messageFor(kind, doc, day = null) {
   const n = doc?.streak || 0;
+  const open = doc?.open?.day === day ? doc.open.goals || [] : [];
+  const extra = open.map((g) => (g.id === 'read' ? '📖 read' : g.id === 'study' ? '🧠 cards' : g.label)).join(' and ');
   if (kind === 'saver') {
     return {
       title: `🔥 Your ${n}-day streak ends tonight`,
@@ -98,7 +100,7 @@ export function messageFor(kind, doc) {
   }
   return {
     title: 'How was today?',
-    body: n ? `🔥 ${n}-day streak. Ten seconds to check in.` : 'Ten seconds: tap a face and keep the habit going.',
+    body: `${n ? `🔥 ${n}-day streak. Ten seconds to check in.` : 'Ten seconds: tap a face and keep the habit going.'}${extra ? ` Still open today: ${extra}.` : ''}`,
     url: '/#/daily', tag: 'daily',
   };
 }

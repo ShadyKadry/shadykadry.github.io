@@ -69,4 +69,7 @@ test('dueNow sends once, only without a check-in, saver only with a streak', () 
 test('messages', () => {
   assert.match(messageFor('checkin', { streak: 5 }).body, /5-day/);
   assert.match(messageFor('saver', { streak: 5, freezes: 1 }).title, /5-day streak ends/);
+  const doc = { streak: 2, open: { day: '2026-12-19', goals: [{ id: 'read' }, { id: 'study' }] } };
+  assert.match(messageFor('checkin', doc, '2026-12-19').body, /Still open today: 📖 read and 🧠 cards\./);
+  assert.doesNotMatch(messageFor('checkin', doc, '2026-12-20').body, /Still open/);
 });

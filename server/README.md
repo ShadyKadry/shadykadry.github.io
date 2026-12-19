@@ -24,7 +24,7 @@ A day runs until 04:00, the same as in Home.
 ## What it reads
 `reminders.json` (written by Home, not encrypted: push addresses, reminder
 settings, last check-in day, streak) and `shift-rhythm.ics` (the shift calendar).
-Moods, tags and notes are never in either file.
+It also holds which daily goals are still open (read, cards), so the reminder can say so. Moods, tags and notes are never in either file.
 
 ## Run it
 ```sh

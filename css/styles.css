@@ -276,3 +276,8 @@ body.demo .demo-banner { display: block; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .celebrate, .celebrate-box { animation: none; } }
 @media (max-width: 480px) { .mood .face { font-size: 1.6rem; } .mood-label { font-size: 0.68rem; } }
+
+.streak-rows { display: grid; gap: 0.35rem; }
+.streak-row { display: grid; grid-template-columns: auto 2.2rem 1fr auto; align-items: center; gap: 0.5rem; padding: 0.45rem 0.6rem;
+  border-radius: 10px; background: var(--surface-2); color: var(--text); text-decoration: none; }
+.streak-row strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }

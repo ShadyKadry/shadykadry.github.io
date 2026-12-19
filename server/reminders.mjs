@@ -91,7 +91,7 @@ async function tick(sent) {
       await refresh();
     } catch { /* use what we have */ }
     if (doc?.lastCheckin === r.day) continue;
-    const n = await sendAll(messageFor(r.kind, doc));
+    const n = await sendAll(messageFor(r.kind, doc, r.day));
     sent.add(`${r.day}:${r.kind}`);
     await saveSent(sent);
     log(`sent ${r.kind} for ${r.day} to ${n} device(s)`);
