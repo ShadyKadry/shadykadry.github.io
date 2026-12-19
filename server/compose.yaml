@@ -8,8 +8,18 @@ services:
     environment:
       TZ: Europe/Berlin
       STATE_DIR: /data
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     volumes:
       - ./data:/data
+    healthcheck:
+      # Healthy while the loop runs: it touches /data/heartbeat every minute.
+      test: ["CMD", "node", "-e", "const s=require('fs').statSync('/data/heartbeat');process.exit(Date.now()-s.mtimeMs<180000?0:1)"]
+      interval: 2m
+      timeout: 10s
+      start_period: 1m
     mem_limit: 128m
     logging:
       driver: json-file

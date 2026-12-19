@@ -77,6 +77,7 @@ async function sendAll(message) {
 }
 
 async function tick(sent) {
+  await fs.writeFile(path.join(path.dirname(STATE_FILE), 'heartbeat'), new Date().toISOString()).catch(() => {});
   if (Date.now() - lastFetch > REFRESH_MS) {
     try {
       await refresh();
