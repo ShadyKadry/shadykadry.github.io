@@ -73,14 +73,14 @@ export function render(root, ctx) {
       <h2>Your to-dos</h2>
       <div class="buttons">
         <button class="btn" data-action="export">Export backup</button>
-        <label class="btn">Import backup<input type="file" accept="application/json,.json" data-import hidden></label>
+        <label class="btn">Import backup<input type="file" data-import hidden></label>
         <button class="btn btn-danger" data-action="reset">Delete all to-dos</button>
       </div>
     </section>
 
     <section class="card">
       <h2>About</h2>
-      <p class="small">Home v1.7.1: one page for today across your apps, plus to-dos.
+      <p class="small">Home v1.7.2: one page for today across your apps, plus to-dos.
         <a href="https://github.com/ShadyKadry/shadykadry.github.io">Source on GitHub</a> (MIT).</p>
     </section>`;
 
@@ -125,7 +125,8 @@ export function render(root, ctx) {
     const file = e.target.files[0];
     if (!file) return;
     try {
-      ctx.replace(importJSON(await file.text()), 'Backup imported');
+      const next = importJSON(await file.text());
+      if (confirm(`Replace what's here with the backup (${next.todos.length} to-dos, ${Object.keys(next.checkins).length} check-ins)?`)) ctx.replace(next, 'Backup imported');
     } catch (err) {
       toast(`Import failed: ${err.message}`);
     }
