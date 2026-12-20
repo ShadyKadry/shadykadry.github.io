@@ -3,6 +3,7 @@
 import { esc, onAction, onForm, toast } from '../ui.js';
 import { fmtDate } from '../dates.js';
 import { readApp } from '../apps.js';
+import { moodByShift } from '../daylio.js';
 import {
   MOODS, DEFAULT_TAGS, moodOf, streakInfo, nextMilestone, lastDays, tagInsights, dailyGoals, appStreaks, FREEZE_EVERY, MAX_FREEZES,
 } from '../daily.js';
@@ -89,6 +90,7 @@ export function render(root, ctx) {
   const next = nextMilestone(s.current);
   const weeks = lastDays(state.checkins, day, 35);
   const insights = tagInsights(state.checkins).slice(0, 6);
+  const byShift = moodByShift(state.checkins, readApp('shift'));
   const history = Object.entries(state.checkins).sort(([a], [b]) => b.localeCompare(a)).slice(0, 30);
   const goals = todaysGoals(ctx, s);
 
@@ -127,6 +129,13 @@ export function render(root, ctx) {
         <p class="small muted">Average mood on days with that tag, compared with days without it.</p>`
       : `<p class="small muted">After ${Math.max(0, 8 - s.total)} more check-in${8 - s.total === 1 ? '' : 's'} with tags, this shows which things go with your better days (exercise? sleep? friends?).</p>`}
     </section>
+
+    ${byShift.length ? `<section class="card">
+      <h2>Mood and your shifts</h2>
+      <ul class="list compact">${byShift.map((k) => `<li class="row"><span>${esc(k.label)} <span class="small muted">(${k.days} days)</span></span>
+        <span>${moodOf(Math.round(k.avg)).face} ${k.avg.toFixed(1)} <span class="${k.diff >= 0 ? 'up' : 'down'} small">${k.diff >= 0 ? '▲' : '▼'} ${Math.abs(k.diff).toFixed(1)}</span></span></li>`).join('')}</ul>
+      <p class="small muted">Average mood by kind of day, from your Shift Rhythm roster, compared with all your days.</p>
+    </section>` : ''}
 
     ${reminderCard(ctx)}
 
