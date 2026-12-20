@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.2 (2026-12-20)
+- Import backup: the file picker no longer greys out files on Android phones, which often save them without a file type. Files the app can't read are still rejected with a message.
+- Restoring a backup now asks before replacing what's on this device, like the other apps.
+
 ## 1.7.1 (2026-12-20)
 - Daylio import: the file picker no longer greys out the export on Android phones, which often save CSV files without a CSV file type. Files that aren't a Daylio export are still rejected with a message.
 
