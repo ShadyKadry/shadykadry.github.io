@@ -5,6 +5,7 @@ import { defaultState, exportJSON, importJSON } from '../store.js';
 import { APPS, readApp } from '../apps.js';
 import { makeLink } from '../links.js';
 import { allForAI, collect } from '../export-all.js';
+import { mergeDaylio, parseDaylio } from '../daylio.js';
 import { uid } from '../store.js';
 
 export function render(root, ctx) {
@@ -20,6 +21,12 @@ export function render(root, ctx) {
       <ul class="list compact">${Object.entries(APPS).map(([id, a]) => `<li class="row">
         <a href="${a.url}">${esc(a.name)}</a>
         <span class="small muted">${readApp(id) ? 'used in this browser ✓' : 'not used in this browser yet'}</span></li>`).join('')}</ul>
+    </section>
+
+    <section class="card">
+      <h2>Import from Daylio</h2>
+      <p class="small">In Daylio: More → Backup &amp; Restore → Export → CSV. Then open the file here. Your moods, activities (as tags) and notes become check-ins, so your history and “Mood and your shifts” start full. Days you already checked in here are kept as they are.</p>
+      <div class="buttons"><label class="btn">Open Daylio CSV<input type="file" accept=".csv,text/csv" data-daylio hidden></label></div>
     </section>
 
     <section class="card">
@@ -73,7 +80,7 @@ export function render(root, ctx) {
 
     <section class="card">
       <h2>About</h2>
-      <p class="small">Home v1.6: one page for today across your apps, plus to-dos.
+      <p class="small">Home v1.7: one page for today across your apps, plus to-dos.
         <a href="https://github.com/ShadyKadry/shadykadry.github.io">Source on GitHub</a> (MIT).</p>
     </section>`;
 
@@ -99,6 +106,21 @@ export function render(root, ctx) {
     },
   });
   onForm(root, { look: (v) => ctx.update((st) => { st.settings.theme = v.theme; }, 'Saved') });
+  root.querySelector('[data-daylio]').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const { days, entries, unknownMoods } = parseDaylio(await file.text());
+      const dates = Object.keys(days).sort();
+      if (!dates.length) { toast('No entries found in that file.'); return; }
+      const fresh = dates.filter((d) => !state.checkins?.[d]).length;
+      const skipped = unknownMoods.length ? `\n\nSkipped moods with names it doesn't know: ${unknownMoods.slice(0, 5).join(', ')}.` : '';
+      if (!confirm(`Found ${entries} Daylio entries on ${dates.length} days (${dates[0]} to ${dates.at(-1)}). Add the ${fresh} days you haven't checked in here?${skipped}`)) return;
+      ctx.update((st) => { st.checkins ||= {}; mergeDaylio(st.checkins, days); }, `Imported ${fresh} days from Daylio`);
+    } catch (err) {
+      toast(`Daylio import failed: ${err.message}`);
+    }
+  });
   root.querySelector('[data-import]').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
