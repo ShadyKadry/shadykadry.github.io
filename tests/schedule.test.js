@@ -85,3 +85,23 @@ test('open workout goal in the reminder text', () => {
   const m = messageFor('checkin', { streak: 2, open: { day: '2026-12-24', goals: [{ id: 'read' }, { id: 'workout', label: 'Workout' }] } }, '2026-12-24');
   assert.match(m.body, /Still open today: 📖 read and 💪 workout\./);
 });
+
+test('weekly: free time on Sunday 18:00, review nudge at 11:00 on its day, each once', async () => {
+  const { weeklyDue, weeklyMessage } = await import('../server/schedule.mjs');
+  const devices = { a: {} };
+  const doc = { devices, free: { week: '2026-12-21', lines: ['Tue 22 Dec: 15:00–23:00'] }, review: { week: '2026-12-14', day: '2026-12-16', done: false } };
+  const sun = new Date(2026, 11, 20, 18, 5);
+  assert.deepEqual(weeklyDue(sun, doc, [], new Set()).map((r) => r.key), ['2026-12-21:free']);
+  assert.deepEqual(weeklyDue(sun, doc, [], new Set(['2026-12-21:free'])), []);
+  assert.deepEqual(weeklyDue(new Date(2026, 11, 20, 17, 59), doc, [], new Set()), []);
+  assert.match(weeklyMessage('free', doc, sun).body, /Tue 22 Dec/);
+  assert.match(weeklyMessage('free', { ...doc, free: { week: '2026-12-14', lines: [] } }, sun).body, /Open Home/);
+  const wed = new Date(2026, 11, 16, 11, 10);
+  assert.deepEqual(weeklyDue(wed, doc, [], new Set()).map((r) => r.kind), ['review']);
+  assert.deepEqual(weeklyDue(wed, { ...doc, review: { ...doc.review, done: true } }, [], new Set()), []);
+  // Working at 18:00 on Sunday: sent 30 minutes after the shift.
+  const shift = { start: new Date(2026, 11, 20, 14, 0), end: new Date(2026, 11, 20, 22, 0), code: 'S' };
+  assert.deepEqual(weeklyDue(sun, doc, [shift], new Set()), []);
+  assert.equal(weeklyDue(new Date(2026, 11, 20, 22, 31), doc, [shift], new Set())[0].kind, 'free');
+  assert.deepEqual(weeklyDue(sun, { ...doc, prefs: { mode: 'off' } }, [], new Set()), []);
+});

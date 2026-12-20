@@ -10,12 +10,15 @@
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
 //   STATE_DIR                  where it remembers what it already sent (default /data)
 //
+// It also sends two weekly notifications: next week's free time on Sunday
+// evening, and a nudge on the day this week's review is due.
+//
 // `node reminders.mjs --test` sends a test notification to every device and exits.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import webpush from 'web-push';
-import { parseShifts, dueNow, messageFor, remindersFor, dayKey } from './schedule.mjs';
+import { parseShifts, dueNow, messageFor, remindersFor, dayKey, weeklyDue, weeklyMessage } from './schedule.mjs';
 
 const env = (name, fallback) => {
   const v = process.env[name] ?? fallback;
@@ -95,6 +98,16 @@ async function tick(sent) {
     sent.add(`${r.day}:${r.kind}`);
     await saveSent(sent);
     log(`sent ${r.kind} for ${r.day} to ${n} device(s)`);
+  }
+  for (const r of weeklyDue(new Date(), doc, shifts, sent)) {
+    try {
+      await refresh();
+    } catch { /* use what we have */ }
+    if (r.kind === 'review' && doc?.review?.done) continue;
+    const n = await sendAll(weeklyMessage(r.kind, doc));
+    sent.add(r.key);
+    await saveSent(sent);
+    log(`sent ${r.kind} (${r.key}) to ${n} device(s)`);
   }
 }
 

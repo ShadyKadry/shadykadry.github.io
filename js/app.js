@@ -13,8 +13,10 @@ import * as daily from './views/daily.js';
 import * as home from './views/home.js';
 import * as todos from './views/todos.js';
 import * as settings from './views/settings.js';
+import * as review from './views/review.js';
+import * as year from './views/year.js';
 
-const views = { home, daily, todos, settings };
+const views = { home, daily, todos, settings, review, year };
 const SYNC_FILE = 'home.json';
 const state = load();
 const main = document.getElementById('app');

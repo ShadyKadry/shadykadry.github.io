@@ -13,12 +13,15 @@
 //
 // reminders.json is NOT encrypted: the server has no passphrase. It holds
 // only the push addresses, the reminder settings, the last check-in day,
-// the streak numbers and which daily goals are still open (read / cards). No moods, tags or notes ever go in it.
+// the streak numbers, which daily goals are still open (read / cards), next
+// week's free time (for the Sunday notification) and whether this week's
+// review is done. No moods, tags, notes or review text ever go in it.
 
 import { esc, onAction, onForm, toast } from './ui.js';
 import * as sync from './sync.js';
 import { streakInfo, dailyGoals } from './daily.js';
 import { readApp } from './apps.js';
+import { weeklyDoc } from './weekly.js';
 
 export const FILE = 'reminders.json';
 /** Public half of the server's VAPID key pair (the private half lives only on the server). */
@@ -52,7 +55,7 @@ const b64urlToBytes = (s) => {
 };
 
 /** reminders.json with this state's streak, after applying change(doc). Pure, for tests. */
-export function nextRemindersDoc(remote, state, day, change = (d) => d) {
+export function nextRemindersDoc(remote, state, day, change = (d) => d, weekly = null) {
   const base = { version: 1, prefs: { ...DEFAULT_PREFS }, devices: {}, lastCheckin: null, streak: 0, freezes: 0 };
   const doc = change({ ...base, ...remote, prefs: { ...base.prefs, ...remote?.prefs }, devices: { ...remote?.devices } });
   const s = streakInfo(state.checkins, day);
@@ -60,7 +63,7 @@ export function nextRemindersDoc(remote, state, day, change = (d) => d) {
   // What's still open in the other apps, for the reminder text ("📖 6 pages to go").
   const open = dailyGoals({ checkedIn: true, shift: readApp('shift'), study: readApp('study'), reading: readApp('reading'), workout: readApp('workout') }, localDay())
     .filter((g) => g.id !== 'checkin' && g.id !== 'habit' && !g.done).map((g) => ({ id: g.id, label: g.label, progress: g.progress ?? null }));
-  return { ...doc, lastCheckin: days.at(-1) ?? null, streak: s.current, freezes: s.freezes, open: { day: localDay(), goals: open }, updatedAt: Date.now() };
+  return { ...doc, lastCheckin: days.at(-1) ?? null, streak: s.current, freezes: s.freezes, open: { day: localDay(), goals: open }, ...(weekly || {}), updatedAt: Date.now() };
 }
 
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -78,9 +81,11 @@ export async function publish(ctx, change = null) {
     const plain = { ...config, passphrase: '' };
     const remote = await sync.pull(FILE, plain);
     if (!remote && !change) return false;
-    const next = nextRemindersDoc(remote, ctx.state, ctx.checkinDay(), change ?? undefined);
+    const weekly = await weeklyDoc(ctx.state, localDay()).catch(() => null);
+    const next = nextRemindersDoc(remote, ctx.state, ctx.checkinDay(), change ?? undefined, weekly);
     if (!change && remote && remote.lastCheckin === next.lastCheckin && remote.streak === next.streak && remote.freezes === next.freezes
-      && JSON.stringify(remote.open?.goals) === JSON.stringify(next.open.goals) && remote.open?.day === next.open.day) return true;
+      && JSON.stringify(remote.open?.goals) === JSON.stringify(next.open.goals) && remote.open?.day === next.open.day
+      && JSON.stringify(remote.free ?? null) === JSON.stringify(next.free ?? null) && JSON.stringify(remote.review ?? null) === JSON.stringify(next.review ?? null)) return true;
     await sync.push(FILE, plain, next);
     localStorage.setItem('home:reminders-cache', JSON.stringify({ prefs: next.prefs, devices: Object.keys(next.devices) }));
     return true;
@@ -128,7 +133,7 @@ export function reminderCard(ctx) {
       <label class="check"><input type="checkbox" name="saver"${prefs.saver ? ' checked' : ''}> Streak saver: a second nudge about 2 hours later if I still haven’t checked in</label>
       <div class="buttons"><button class="btn">Save</button></div>
     </form>
-    <p class="small muted">Sent by your home server. Only the push address, these settings, the last check-in day, the streak and which daily goals are still open (read, cards, workout) are shared with it, unencrypted. Moods, tags and notes never leave your synced (encrypted) data.</p>
+    <p class="small muted">Sent by your home server. Only the push address, these settings, the last check-in day, the streak, which daily goals are still open (read, cards, workout), next week’s free time and whether this week’s review is done are shared with it, unencrypted. Moods, tags and notes never leave your synced (encrypted) data.</p>
   </section>`;
 }
 

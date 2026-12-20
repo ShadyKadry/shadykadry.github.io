@@ -1,12 +1,14 @@
 // The dashboard: today at a glance, across all apps.
 
-import { esc, onAction, onForm } from '../ui.js';
-import { fmtDate } from '../dates.js';
+import { esc, onAction, onForm, toast } from '../ui.js';
+import { fmtDate, nowAbs } from '../dates.js';
 import { groupTodos } from '../todos.js';
 import { todoItem, addTodoForm } from '../components.js';
 import { initials } from '../links.js';
 import { dailyCard, checkinValues } from './daily.js';
 import { appStreaks, dailyGoals } from '../daily.js';
+import { weekCard } from './review.js';
+import { freeLines, freeMessage } from '../weekly.js';
 import { APPS, readApp, workoutWeek, workSummary, habitSummary, peopleSummary, studySummary, readingSummary } from '../apps.js';
 
 /** The app launcher: one tile per app, with a live hint filled in once each summary loads. */
@@ -77,6 +79,16 @@ function readingCard(books) {
       ${b.finish?.date ? `<p class="small muted">At this pace: done ${fmtDate(b.finish.date)}</p>` : ''}`).join('')}`;
 }
 
+/** Your own free time for the next 7 days (Shift Rhythm's planner: shifts, commute, sleep). */
+function freeCard(lines) {
+  if (!lines) return `<h2>Free time</h2>${notUsed('shift', 'No roster yet.')}`;
+  const text = freeMessage(lines, 'My free time, next 7 days');
+  return `<div class="row"><h2>Free time</h2><button class="btn btn-small" data-action="free-share">Share to myself</button></div>
+    ${lines.length ? `<ul class="list compact">${lines.map((l) => `<li class="small">${esc(l)}</li>`).join('')}</ul>` : '<p class="small muted">No free blocks of 2h+ in the next 7 days.</p>'}
+    <textarea data-free-text hidden>${esc(text)}</textarea>
+    <p class="small muted">Blocks of 2h+ between 09:00 and 23:00, after shifts, commute and sleep. Every Sunday evening the next week’s list also comes as a notification.</p>`;
+}
+
 function peopleCard(list) {
   if (!list) return `<h2>People</h2>${notUsed('shift', 'No one added yet.')}`;
   return `<div class="row"><h2>People</h2>${open('shift', 'People')}</div>
@@ -100,6 +112,8 @@ export function render(root, ctx) {
         : `<p class="small muted">Nothing due today.${g.upcoming[0] ? ` Next: ${esc(g.upcoming[0].title)} (${fmtDate(g.upcoming[0].due)}).` : ''}</p>`}
     </section>
     <div class="grid">
+      <section class="card">${weekCard(ctx.state, today)}</section>
+      <section class="card" data-card="free"><h2>Free time</h2><p class="muted">Loading…</p></section>
       <section class="card" data-card="habits"><h2>Habits</h2><p class="muted">Loading…</p></section>
       <section class="card" data-card="study"><h2>Study</h2><p class="muted">Loading…</p></section>
       <section class="card" data-card="reading"><h2>Reading</h2><p class="muted">Loading…</p></section>
@@ -133,7 +147,21 @@ export function render(root, ctx) {
   fill('people', peopleSummary(shift, today), peopleCard);
   fill('study', study, studyCard);
   fill('reading', reading, readingCard);
+  fill('free', freeLines(shift, today, 7, nowAbs()), freeCard);
 
-  onAction(root, { toggle: (el) => ctx.toggleTodo(el.dataset.id) });
+  onAction(root, {
+    toggle: (el) => ctx.toggleTodo(el.dataset.id),
+    'week-goal': (el) => ctx.update((s) => {
+      const g = s.reviews.find((r) => r.id === el.dataset.review)?.goals?.[Number(el.dataset.i)];
+      if (g) g.done = !g.done;
+    }),
+    async 'free-share'() {
+      const text = root.querySelector('[data-free-text]')?.value || '';
+      if (navigator.share) {
+        try { await navigator.share({ text }); return; } catch (err) { if (err.name === 'AbortError') return; }
+      }
+      try { await navigator.clipboard.writeText(text); toast('Copied: paste it into WhatsApp (Message yourself)'); } catch { toast('Couldn’t copy'); }
+    },
+  });
   onForm(root, { 'add-todo': (v, form) => ctx.addTodo(v, form), checkin: (v, form) => ctx.checkin(checkinValues(v, form)) });
 }
