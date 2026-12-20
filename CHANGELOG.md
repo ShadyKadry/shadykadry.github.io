@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.1 (2026-12-20)
+- Daylio import: the file picker no longer greys out the export on Android phones, which often save CSV files without a CSV file type. Files that aren't a Daylio export are still rejected with a message.
+
 ## 1.4.0 (2026-12-19)
 - **Your streaks** on Daily: check-in, reading and studying side by side, with freezes.
 - Today's goals use each app's own target (“Read 10 pages 4/10”, “15 cards 3/15”); the tiles show 🔥 streak and progress.

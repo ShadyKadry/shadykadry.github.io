@@ -26,7 +26,7 @@ export function render(root, ctx) {
     <section class="card">
       <h2>Import from Daylio</h2>
       <p class="small">In Daylio: More → Backup &amp; Restore → Export → CSV. Then open the file here. Your moods, activities (as tags) and notes become check-ins, so your history and “Mood and your shifts” start full. Days you already checked in here are kept as they are.</p>
-      <div class="buttons"><label class="btn">Open Daylio CSV<input type="file" accept=".csv,text/csv" data-daylio hidden></label></div>
+      <div class="buttons"><label class="btn">Open Daylio CSV<input type="file" data-daylio hidden></label></div>
     </section>
 
     <section class="card">
@@ -80,7 +80,7 @@ export function render(root, ctx) {
 
     <section class="card">
       <h2>About</h2>
-      <p class="small">Home v1.7: one page for today across your apps, plus to-dos.
+      <p class="small">Home v1.7.1: one page for today across your apps, plus to-dos.
         <a href="https://github.com/ShadyKadry/shadykadry.github.io">Source on GitHub</a> (MIT).</p>
     </section>`;
 
