@@ -10,6 +10,7 @@
 //
 // Data: state.checkins = { "2026-12-19": { mood, tags: [], note, at } }.
 
+import { todayPlan } from './workout-plan.js';
 import { addDays } from './dates.js';
 
 export const DAY_STARTS_AT = 4; // hour
@@ -144,7 +145,7 @@ export function appStreaks({ study, reading }, today) {
  * you actually use, with each app's own daily target.
  * Each: { id, label, done, href, progress? }.
  */
-export function dailyGoals({ checkedIn, shift, study, reading }, today) {
+export function dailyGoals({ checkedIn, shift, study, reading, workout }, today) {
   const goals = [{ id: 'checkin', label: 'Check in', done: checkedIn, href: '#/daily' }];
   if (reading?.books?.length) {
     const goal = reading.settings?.dailyGoal || 10;
@@ -156,6 +157,13 @@ export function dailyGoals({ checkedIn, shift, study, reading }, today) {
     const cards = study.studyLog?.[today] || 0;
     const session = (study.sessions || []).some((x) => x.date === today);
     goals.push({ id: 'study', label: `${goal} cards`, progress: `${Math.min(cards, goal)}/${goal}`, done: cards >= goal || session, href: '/cloud-study/#/cards' });
+  }
+  if (workout?.workouts) {
+    // On days the workout plan picks (from your shifts) or you planned, and on any day you trained.
+    const dates = workout.workouts.map((w) => w.date);
+    const plan = todayPlan({ shift, workoutDates: dates, goal: workout.settings?.weeklyGoal || 3, overrides: workout.planDays || {} }, today);
+    const trained = dates.includes(today) || Boolean(workout.active && workout.active.date === today && !workout.active.editing);
+    if (plan.due || dates.includes(today)) goals.push({ id: 'workout', label: 'Workout', done: dates.includes(today), progress: trained && !dates.includes(today) ? 'in progress' : undefined, href: '/workout-log/' });
   }
   if (shift?.habits?.length) {
     const log = shift.habitLog?.[today] || {};

@@ -5,13 +5,13 @@
 // shadykadry.github.io. It only answers for Home's own files and the other
 // apps' modules Home imports; every other request (each app's own pages and
 // files) is left alone, so each app keeps working with its own worker.
-const VERSION = 'v1.5.0';
+const VERSION = 'v1.6.0';
 const CACHE = `home-${VERSION}`;
 const OWN = [
   '/', '/index.html', '/manifest.webmanifest', '/css/styles.css',
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/calendar.svg', '/icons/todos.svg',
   '/js/app.js', '/js/store.js', '/js/dates.js', '/js/ui.js', '/js/todos.js', '/js/apps.js', '/js/components.js',
-  '/js/sync.js', '/js/crypto.js', '/js/links.js', '/js/export-all.js', '/js/daily.js', '/js/remind.js',
+  '/js/sync.js', '/js/crypto.js', '/js/links.js', '/js/export-all.js', '/js/workout-plan.js', '/js/daily.js', '/js/remind.js',
   '/js/views/home.js', '/js/views/daily.js', '/js/views/todos.js', '/js/views/settings.js',
 ];
 // FOREIGN_MODULES from js/apps.js (a worker can't import it), plus the apps' icons for the launcher.

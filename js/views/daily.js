@@ -36,7 +36,7 @@ function goalsList(goals) {
 }
 
 export function todaysGoals(ctx, s) {
-  return dailyGoals({ checkedIn: s.doneToday, shift: readApp('shift'), study: readApp('study'), reading: readApp('reading') }, ctx.today());
+  return dailyGoals({ checkedIn: s.doneToday, shift: readApp('shift'), study: readApp('study'), reading: readApp('reading'), workout: readApp('workout') }, ctx.today());
 }
 
 /** The card at the top of Today. */

@@ -58,7 +58,7 @@ export function nextRemindersDoc(remote, state, day, change = (d) => d) {
   const s = streakInfo(state.checkins, day);
   const days = Object.keys(state.checkins || {}).sort();
   // What's still open in the other apps, for the reminder text ("📖 6 pages to go").
-  const open = dailyGoals({ checkedIn: true, study: readApp('study'), reading: readApp('reading') }, localDay())
+  const open = dailyGoals({ checkedIn: true, shift: readApp('shift'), study: readApp('study'), reading: readApp('reading'), workout: readApp('workout') }, localDay())
     .filter((g) => g.id !== 'checkin' && g.id !== 'habit' && !g.done).map((g) => ({ id: g.id, label: g.label, progress: g.progress ?? null }));
   return { ...doc, lastCheckin: days.at(-1) ?? null, streak: s.current, freezes: s.freezes, open: { day: localDay(), goals: open }, updatedAt: Date.now() };
 }
@@ -128,7 +128,7 @@ export function reminderCard(ctx) {
       <label class="check"><input type="checkbox" name="saver"${prefs.saver ? ' checked' : ''}> Streak saver: a second nudge about 2 hours later if I still haven’t checked in</label>
       <div class="buttons"><button class="btn">Save</button></div>
     </form>
-    <p class="small muted">Sent by your home server. Only the push address, these settings, the last check-in day, the streak and which daily goals are still open (read, cards) are shared with it, unencrypted. Moods, tags and notes never leave your synced (encrypted) data.</p>
+    <p class="small muted">Sent by your home server. Only the push address, these settings, the last check-in day, the streak and which daily goals are still open (read, cards, workout) are shared with it, unencrypted. Moods, tags and notes never leave your synced (encrypted) data.</p>
   </section>`;
 }
 
