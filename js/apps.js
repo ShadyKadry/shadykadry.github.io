@@ -23,6 +23,8 @@ export const FOREIGN_MODULES = [
   '/shift-rhythm/js/habits.js', '/shift-rhythm/js/people.js',
   '/cloud-study/js/study.js', '/cloud-study/js/dates.js', '/cloud-study/js/terms.js',
   '/reading-log/js/reading.js', '/reading-log/js/dates.js',
+  '/shift-rhythm/js/availability.js',
+  '/workout-log/js/workouts.js', '/workout-log/js/dates.js', '/workout-log/js/parse.js', '/workout-log/js/exercises.js',
 ];
 
 export function readApp(id, storage = globalThis.localStorage) {

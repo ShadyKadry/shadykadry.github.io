@@ -16,6 +16,8 @@ export function defaultState() {
     links: [],                    // your own launcher tiles, see links.js
     checkins: {},                 // daily check-ins by day, see daily.js
     tags: null,                   // your check-in tags (null = the defaults)
+    reviews: [],                  // weekly reviews, newest first: { id, week (Monday), date, from, to, wins, slipped, goals: [{ text, done }], ai }
+    yearReviews: {},              // { 2026: { ai, at } }: the AI's year in review you pasted back
   };
 }
 
@@ -29,6 +31,8 @@ export function migrate(doc) {
   if (!Array.isArray(merged.links)) merged.links = [];
   if (!merged.checkins || typeof merged.checkins !== 'object' || Array.isArray(merged.checkins)) merged.checkins = {};
   if (merged.tags !== null && !Array.isArray(merged.tags)) merged.tags = null;
+  if (!Array.isArray(merged.reviews)) merged.reviews = [];
+  if (!merged.yearReviews || typeof merged.yearReviews !== 'object' || Array.isArray(merged.yearReviews)) merged.yearReviews = {};
   return merged;
 }
 

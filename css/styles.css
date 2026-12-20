@@ -281,3 +281,17 @@ body.demo .demo-banner { display: block; }
 .streak-row { display: grid; grid-template-columns: auto 2.2rem 1fr auto; align-items: center; gap: 0.5rem; padding: 0.45rem 0.6rem;
   border-radius: 10px; background: var(--surface-2); color: var(--text); text-decoration: none; }
 .streak-row strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+
+/* Weekly review, year in review, AI coach */
+.center { text-align: center; }
+.pre { white-space: pre-wrap; }
+.ai-prompt { width: 100%; font: inherit; font-size: 0.85rem; }
+.months-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.months { margin: 0; }
+.months figcaption { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.4rem; }
+.month-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; height: 90px; align-items: end; }
+.mb { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; height: 100%; min-width: 0; cursor: default; }
+.mb-bar { display: block; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; }
+.mb-bar.mb-none { background: var(--surface-2); height: 2px !important; }
+.mb:hover .mb-bar { opacity: 0.75; }
+.mb-label { font-size: 0.7rem; color: var(--muted); text-align: center; margin-top: 2px; }

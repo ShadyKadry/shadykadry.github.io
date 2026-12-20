@@ -1,6 +1,6 @@
 {
   "name": "home",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "description": "Today across your apps: shift, alarm, to-dos, habits, study and reading on one page.",
   "private": true,
   "type": "module",

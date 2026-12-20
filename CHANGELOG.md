@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 (2026-12-20)
+- **Weekly review** (`#/review`): the last 7 days across all apps, a look back, up to 3 goals for next week (shown on Today), and an **AI coach** question for ChatGPT or Claude with your answer kept.
+- **Year in review** (`#/year`): totals, month-by-month bars and an AI-written story of your year.
+- **Free time** on Today: your free blocks for the next 7 days, with **Share to myself**.
+- Server: a Sunday 18:00 notification with next week's free time, and a weekly-review nudge on your first day off.
+
 ## 1.7.2 (2026-12-20)
 - Import backup: the file picker no longer greys out files on Android phones, which often save them without a file type. Files the app can't read are still rejected with a message.
 - Restoring a backup now asks before replacing what's on this device, like the other apps.

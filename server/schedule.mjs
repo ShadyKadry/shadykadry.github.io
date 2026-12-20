@@ -119,3 +119,42 @@ export function dueNow(now, doc, shifts, sent, graceMin = 45) {
   return remindersFor(day, shifts, doc.prefs).filter((r) => now >= r.at && now - r.at < graceMin * 60_000
     && !sent.has(`${day}:${r.kind}`) && (r.kind === 'checkin' || doc.streak > 0)).map((r) => ({ ...r, day }));
 }
+
+const SUNDAY = 0;
+const dayAfter = (iso, n = 1) => isoOf(addMin(at(iso, '12:00'), n * 24 * 60));
+
+/** hhmm on that day, or 30 minutes after a shift if you're working then. */
+function freeMoment(shifts, iso, hhmm) {
+  const t = at(iso, hhmm);
+  const shift = busyAt(shifts, t);
+  return shift ? addMin(shift.end, 30) : t;
+}
+
+/**
+ * Weekly notifications, independent of check-ins:
+ * - 'free': Sunday 18:00, next week's free time (Home puts it in reminders.json as free.lines);
+ * - 'review': 11:00 on the day this week's review is due (review.day), unless it's done.
+ * Returns [{ kind, at, key }] that are due now (at most graceMin late) and not sent yet.
+ */
+export function weeklyDue(now, doc, shifts, sent, graceMin = 45) {
+  if (!doc || !Object.keys(doc.devices || {}).length || doc.prefs?.mode === 'off') return [];
+  const today = isoOf(now);
+  const out = [];
+  if (now.getDay() === SUNDAY) out.push({ kind: 'free', at: freeMoment(shifts, today, '18:00'), key: `${dayAfter(today)}:free` });
+  if (doc.review?.day === today && !doc.review.done) out.push({ kind: 'review', at: freeMoment(shifts, today, '11:00'), key: `${doc.review.week}:review` });
+  return out.filter((r) => now >= r.at && now - r.at < graceMin * 60_000 && !sent.has(r.key));
+}
+
+/** The notification for a weekly kind. */
+export function weeklyMessage(kind, doc, now = new Date()) {
+  if (kind === 'review') {
+    return { title: '📋 Time for your weekly review', body: 'Ten minutes: look back at the week, ask the AI coach, set up to 3 goals.', url: '/#/review', tag: 'review' };
+  }
+  const week = dayAfter(isoOf(now));
+  const lines = doc?.free?.week === week ? doc.free.lines : null;
+  return {
+    title: '🗓 Your free time this week',
+    body: lines ? (lines.length ? lines.slice(0, 7).join('\n') : 'No free blocks of 2h+ this week. Plan rest where you can.') : 'Open Home to see it.',
+    url: '/#/home', tag: 'free',
+  };
+}
