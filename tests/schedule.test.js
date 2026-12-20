@@ -80,3 +80,8 @@ test('messages', () => {
   assert.match(messageFor('checkin', doc, '2026-12-19').body, /Still open today: 📖 read and 🧠 cards\./);
   assert.doesNotMatch(messageFor('checkin', doc, '2026-12-20').body, /Still open/);
 });
+
+test('open workout goal in the reminder text', () => {
+  const m = messageFor('checkin', { streak: 2, open: { day: '2026-12-24', goals: [{ id: 'read' }, { id: 'workout', label: 'Workout' }] } }, '2026-12-24');
+  assert.match(m.body, /Still open today: 📖 read and 💪 workout\./);
+});

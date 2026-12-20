@@ -93,3 +93,15 @@ test('appStreaks use the same freeze rules', () => {
   assert.equal(s.study.current, 2);
   assert.equal(appStreaks({}, '2026-12-10').reading, null);
 });
+
+test('workout goal on planned days, from the shift roster', async () => {
+  const { dailyGoals } = await import('../js/daily.js');
+  const shift = { templates: [{ code: 'LT', start: '06:00', end: '18:00' }], roster: { '2026-12-21': 'LT', '2026-12-22': 'LT', '2026-12-23': 'LT', '2026-12-24': '', '2026-12-27': 'LT' } };
+  const workout = { settings: { weeklyGoal: 2 }, workouts: [], planDays: {} };
+  const ids = (today, w = workout) => dailyGoals({ checkedIn: false, shift, workout: w }, today).map((g) => g.id);
+  assert.ok(!ids('2026-12-21').includes('workout'), 'long day: no workout goal');
+  assert.ok(ids('2026-12-24').includes('workout'), 'day off: workout goal');
+  const done = dailyGoals({ checkedIn: false, shift, workout: { ...workout, workouts: [{ date: '2026-12-21' }] } }, '2026-12-21').find((g) => g.id === 'workout');
+  assert.equal(done.done, true, 'a workout on any day shows as done');
+  assert.ok(!ids('2026-12-24', { ...workout, planDays: { '2026-12-24': false } }).includes('workout'), 'ruled out by hand');
+});
