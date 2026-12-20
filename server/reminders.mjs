@@ -65,7 +65,7 @@ async function sendAll(message) {
   let ok = 0;
   for (const [id, device] of Object.entries(doc?.devices || {})) {
     try {
-      await webpush.sendNotification(device.sub, JSON.stringify(message), { TTL: 3 * 3600, urgency: 'normal' });
+      await webpush.sendNotification(device.sub, JSON.stringify(message), { TTL: 3 * 3600, urgency: 'high' });
       ok += 1;
     } catch (err) {
       // 404/410: that browser dropped the subscription. Home removes it when
@@ -101,7 +101,7 @@ async function tick(sent) {
 async function main() {
   await refresh();
   if (process.argv.includes('--test')) {
-    const n = await sendAll({ title: 'Test from your home server', body: 'Reminders work. 🔥', url: '/#/daily', tag: 'test' });
+    const n = await sendAll({ title: 'Test from your home server', body: `Reminders work. 🔥 Sent ${new Date().toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' })}`, url: '/#/daily', tag: 'test' });
     log(`test sent to ${n} of ${Object.keys(doc?.devices || {}).length} device(s)`);
     return;
   }
