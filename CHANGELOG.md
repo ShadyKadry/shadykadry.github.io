@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1 (2026-12-23)
+- Fix: when a second device joins sync, the synced copy now always wins the first time. Before, a nearly empty device with a recent change could overwrite the real data. A copy of what the device had is kept in the browser.
+- To-dos, link tiles, check-in days and reviews that only exist on the joining device are added to the synced data.
+
 ## 1.8.0 (2026-12-20)
 - **Weekly review** (`#/review`): the last 7 days across all apps, a look back, up to 3 goals for next week (shown on Today), and an **AI coach** question for ChatGPT or Claude with your answer kept.
 - **Year in review** (`#/year`): totals, month-by-month bars and an AI-written story of your year.

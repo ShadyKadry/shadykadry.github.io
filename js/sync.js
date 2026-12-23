@@ -5,7 +5,9 @@
 // uses the same secret gist, GitHub token and passphrase, and keeps its data
 // in its own file next to shift-rhythm.json. There is nothing to set up here.
 //
-// - Last write wins, using state.updatedAt (set on every change).
+// - Last write wins, using state.updatedAt (set on every change), except the
+//   first time after this browser joins existing sync: then the synced copy
+//   always wins, so a nearly empty device can't overwrite the real data.
 // - Encrypted with the same passphrase when Shift Rhythm uses one
 //   (AES-GCM envelope, see crypto.js).
 // - Nothing is uploaded after a failed or locked read, so a device with the
@@ -81,13 +83,34 @@ export function decide(local, remote) {
 }
 
 /**
- * One sync round. Returns { action, remote } where remote is the pulled state
+ * Remembers whether this app has synced since the browser joined existing sync
+ * (Shift Rhythm sets config.joinedAt then). Create it when the page loads: a tab
+ * that was already open when another one joined still holds the old data, so it
+ * has to join too.
+ */
+export function joinTracker(file, storage = globalThis.localStorage) {
+  const key = `${file}:joined`;
+  let joined = storage?.getItem(key) ?? null;
+  return {
+    needed: (config) => Boolean(config.joinedAt) && String(config.joinedAt) !== joined,
+    /** Call before replacing the data: keeps a copy of what this device had. */
+    done(config, replaced = null) {
+      if (replaced?.updatedAt) storage.setItem(`${file}:before-join`, JSON.stringify(replaced));
+      joined = String(config.joinedAt);
+      storage.setItem(key, joined);
+    },
+  };
+}
+
+/**
+ * One sync round. With `join`, an existing synced copy wins whatever its age.
+ * Returns { action, remote } where remote is the pulled state
  * when action is 'pull'. Throws on network errors and on a locked or wrong
  * passphrase (err.code 'locked' / 'wrong-passphrase'), before uploading anything.
  */
-export async function syncOnce(file, config, local, fetchImpl = fetch) {
+export async function syncOnce(file, config, local, fetchImpl = fetch, { join = false } = {}) {
   const remote = await pull(file, config, fetchImpl);
-  const action = decide(local, remote);
+  const action = join && remote ? 'pull' : decide(local, remote);
   if (action === 'push') await push(file, config, local, fetchImpl);
   return { action, remote: action === 'pull' ? remote : null };
 }
