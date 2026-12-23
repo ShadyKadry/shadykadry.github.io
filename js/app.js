@@ -1,6 +1,6 @@
 // App shell: state, routing, theme, sync, rendering.
 
-import { load, save, migrate, uid } from './store.js';
+import { load, save, migrate, joinStates, uid } from './store.js';
 import { localTodayISO, addDays, fmtDate } from './dates.js';
 import { toast } from './ui.js';
 import * as sync from './sync.js';
@@ -135,6 +135,7 @@ function render() {
 // Sync through Shift Rhythm's connection (see sync.js): on start, when the
 // page comes back to the front, and a few seconds after each change.
 const syncState = { busy: false, lastOk: null, error: null };
+const joinSync = sync.joinTracker(SYNC_FILE);
 let syncTimer = null;
 function scheduleSync() {
   clearTimeout(syncTimer);
@@ -146,9 +147,11 @@ async function syncNow({ quiet = false } = {}) {
   syncState.busy = true;
   let changed = false;
   try {
-    const { action, remote } = await sync.syncOnce(SYNC_FILE, config, state);
+    const join = joinSync.needed(config);
+    const { action, remote } = await sync.syncOnce(SYNC_FILE, config, state, fetch, { join });
     if (action === 'pull') {
-      const next = migrate(remote);
+      const next = join ? joinStates(migrate(remote), state) : migrate(remote);
+      if (join) joinSync.done(config, state);
       for (const key of Object.keys(state)) delete state[key];
       Object.assign(state, next);
       save(state);
@@ -158,6 +161,8 @@ async function syncNow({ quiet = false } = {}) {
     } else if (!quiet) {
       toast(action === 'push' ? 'Synced: uploaded this device’s changes' : 'Already in sync');
     }
+    if (join && action !== 'pull') joinSync.done(config);
+    if (join && action === 'pull' && state.updatedAt !== remote.updatedAt) scheduleSync();
     syncState.lastOk = Date.now();
     syncState.error = null;
   } catch (err) {

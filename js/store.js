@@ -36,6 +36,32 @@ export function migrate(doc) {
   return merged;
 }
 
+/**
+ * The data after this device joins existing sync: the synced copy, plus the
+ * to-dos, link tiles, check-in days and reviews only this device has.
+ */
+export function joinStates(remote, local, now = Date.now()) {
+  const missing = (key, by) => {
+    const have = new Set(remote[key].map((x) => x[by]));
+    return local[key].filter((x) => !have.has(x[by]));
+  };
+  const todos = missing('todos', 'id');
+  const links = missing('links', 'url');
+  const reviews = missing('reviews', 'week');
+  const days = Object.keys(local.checkins).filter((d) => !remote.checkins[d]);
+  const years = Object.keys(local.yearReviews).filter((y) => !remote.yearReviews[y]);
+  if (!todos.length && !links.length && !reviews.length && !days.length && !years.length) return remote;
+  return {
+    ...remote,
+    todos: [...remote.todos, ...todos],
+    links: [...remote.links, ...links],
+    reviews: [...remote.reviews, ...reviews].sort((a, b) => String(b.week).localeCompare(String(a.week))),
+    checkins: { ...remote.checkins, ...Object.fromEntries(days.map((d) => [d, local.checkins[d]])) },
+    yearReviews: { ...remote.yearReviews, ...Object.fromEntries(years.map((y) => [y, local.yearReviews[y]])) },
+    updatedAt: now,
+  };
+}
+
 export function load(storage = globalThis.localStorage) {
   const raw = storage.getItem(KEY);
   if (!raw) return defaultState();
