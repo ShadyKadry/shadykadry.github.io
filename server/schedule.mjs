@@ -90,15 +90,44 @@ export function remindersFor(day, shifts, prefs = {}) {
   return out.filter((r) => r.at < dayEnd);
 }
 
+/** Same rule as FILL_DAYS in js/daily.js: how far back Home lets you fill in days. */
+const FILL_DAYS = 7;
+const daysBetween = (a, b) => Math.round((at(b, '12:00') - at(a, '12:00')) / 86_400_000);
+
+/**
+ * The streak as it stands on `day`. reminders.json only changes when Home is
+ * opened, so days missed since then still have to use up freezes here.
+ * Returns { streak, freezes, lost, missed }: lost = the streak that just broke
+ * but comes back if the `missed` days are filled in (0 = nothing to save).
+ */
+export function liveStreak(doc, day) {
+  const streak = doc?.streak || 0;
+  const freezes = doc?.freezes || 0;
+  if (!day || !streak || !doc.lastCheckin) return { streak, freezes, lost: 0, missed: 0 };
+  const missed = Math.max(0, daysBetween(doc.lastCheckin, day) - 1);
+  // Missed days before the file was written are already counted in it.
+  const written = doc.updatedAt ? dayKey(new Date(doc.updatedAt)) : doc.lastCheckin;
+  const uncounted = Math.min(missed, Math.max(0, daysBetween(written, day) - (written > doc.lastCheckin ? 0 : 1)));
+  if (uncounted <= freezes) return { streak, freezes: freezes - uncounted, lost: 0, missed };
+  return { streak: 0, freezes: 0, lost: missed <= FILL_DAYS ? streak : 0, missed };
+}
+
 /** The notification for a reminder, given what's in reminders.json. */
 export function messageFor(kind, doc, day = null) {
-  const n = doc?.streak || 0;
+  const { streak: n, freezes, lost, missed } = liveStreak(doc, day);
   const open = doc?.open?.day === day ? doc.open.goals || [] : [];
   const extra = open.map((g) => ({ read: '📖 read', study: '🧠 cards', workout: '💪 workout' })[g.id] ?? g.label).join(' and ');
   if (kind === 'saver') {
     return {
       title: `🔥 Your ${n}-day streak ends tonight`,
-      body: doc?.freezes ? `Check in before 04:00 to keep it (or a freeze covers it, you have ${doc.freezes}).` : 'Check in before 04:00 to keep it. Ten seconds.',
+      body: freezes ? `Check in before 04:00 to keep it (or a freeze covers it, you have ${freezes}).` : 'Check in before 04:00 to keep it. Ten seconds.',
+      url: '/#/daily', tag: 'daily',
+    };
+  }
+  if (lost) {
+    return {
+      title: `🔥 Save your ${lost}-day streak`,
+      body: `You missed ${missed} day${missed === 1 ? '' : 's'}. Tap a face for each in Home and the streak is back.`,
       url: '/#/daily', tag: 'daily',
     };
   }
@@ -117,7 +146,7 @@ export function dueNow(now, doc, shifts, sent, graceMin = 45) {
   const day = dayKey(now);
   if (!doc || doc.lastCheckin === day || !Object.keys(doc.devices || {}).length) return [];
   return remindersFor(day, shifts, doc.prefs).filter((r) => now >= r.at && now - r.at < graceMin * 60_000
-    && !sent.has(`${day}:${r.kind}`) && (r.kind === 'checkin' || doc.streak > 0)).map((r) => ({ ...r, day }));
+    && !sent.has(`${day}:${r.kind}`) && (r.kind === 'checkin' || liveStreak(doc, day).streak > 0)).map((r) => ({ ...r, day }));
 }
 
 const SUNDAY = 0;

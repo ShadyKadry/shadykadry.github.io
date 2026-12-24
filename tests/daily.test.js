@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dayKey, streakInfo, makeCheckin, tagInsights, dailyGoals, appStreaks, milestone, nextMilestone, lastDays } from '../js/daily.js';
+import { dayKey, streakInfo, makeCheckin, tagInsights, dailyGoals, appStreaks, milestone, nextMilestone, lastDays, missedDays, streakIfFilled } from '../js/daily.js';
 import { addDays } from '../js/dates.js';
 
 const c = (mood = 4, tags = []) => ({ mood, tags, note: '', at: 0 });
@@ -104,4 +104,16 @@ test('workout goal on planned days, from the shift roster', async () => {
   const done = dailyGoals({ checkedIn: false, shift, workout: { ...workout, workouts: [{ date: '2026-12-21' }] } }, '2026-12-21').find((g) => g.id === 'workout');
   assert.equal(done.done, true, 'a workout on any day shows as done');
   assert.ok(!ids('2026-12-24', { ...workout, planDays: { '2026-12-24': false } }).includes('workout'), 'ruled out by hand');
+});
+
+test('missed days can be filled in for a week, and bring the streak back', () => {
+  const ci = run('2026-12-01', 20); // 1..20 Dec
+  assert.deepEqual(missedDays(ci, '2026-12-21'), []);
+  assert.deepEqual(missedDays(ci, '2026-12-24'), ['2026-12-21', '2026-12-22', '2026-12-23']);
+  assert.equal(streakInfo(ci, '2026-12-24').current, 0);
+  assert.equal(streakIfFilled(ci, '2026-12-24'), 23);
+  assert.equal(missedDays(ci, '2026-12-31').length, 7, 'only the last 7 days');
+  assert.equal(streakIfFilled(ci, '2026-12-31'), 7, 'older gaps stay');
+  assert.deepEqual(missedDays({ '2026-12-23': c() }, '2026-12-24'), [], 'never before the first check-in');
+  assert.deepEqual(missedDays({}, '2026-12-24'), []);
 });

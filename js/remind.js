@@ -69,12 +69,14 @@ export function nextRemindersDoc(remote, state, day, change = (d) => d, weekly =
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 let busy = false;
+let again = false; // a refresh was asked for while one was running
 /**
  * Updates reminders.json in the gist. With no change, it only refreshes the
  * check-in fields, and only if the file exists (reminders were set up).
  */
 export async function publish(ctx, change = null) {
   const config = sync.sharedConfig();
+  if (busy && !change) again = true;
   if (!config || busy) return false;
   busy = true;
   try {
@@ -91,6 +93,10 @@ export async function publish(ctx, change = null) {
     return true;
   } finally {
     busy = false;
+    if (again) {
+      again = false;
+      publish(ctx).catch((err) => console.warn('Reminders not updated', err));
+    }
   }
 }
 

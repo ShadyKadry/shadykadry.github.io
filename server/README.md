@@ -3,6 +3,7 @@
 Sends Home's daily check-in reminder as a phone notification (Web Push),
 at a time that fits the day's shift, and only if you haven't checked in yet.
 A second "streak saver" follows about two hours later when the streak is at risk.
+If the streak broke but the missed days can still be filled in (7 days), the reminder says so instead.
 
 Weekly: on Sunday at 18:00 it sends next week's free time (Home works it out from your roster and puts it in `reminders.json`), and at 11:00 on the day your weekly review is due (your first day off) a review nudge, unless you already did it. If you're at work then, it waits until 30 minutes after the shift.
 

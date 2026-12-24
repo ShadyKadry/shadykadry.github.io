@@ -235,6 +235,10 @@ body.demo .demo-banner { display: block; }
 .mood:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .checkin-more { display: none; }
 .checkin:has(input[name="mood"]:checked) .checkin-more { display: block; }
+.missed-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.3rem 0; }
+.missed-faces { display: flex; gap: 0.15rem; }
+.missed-face { font: inherit; font-size: 1.45rem; line-height: 1; min-width: 44px; min-height: 44px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: none; cursor: pointer; }
+.missed-face:hover, .missed-face:focus-visible { border-color: var(--accent); background: var(--surface-2); }
 .tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0; }
 .tag-chip { position: relative; display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.3rem 0.65rem; border-radius: 999px;
   border: 1px solid var(--border); background: var(--surface-2); font-size: 0.85rem; cursor: pointer; }

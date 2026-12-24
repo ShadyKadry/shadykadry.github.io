@@ -5,7 +5,7 @@ import { fmtDate } from '../dates.js';
 import { readApp } from '../apps.js';
 import { moodByShift } from '../daylio.js';
 import {
-  MOODS, DEFAULT_TAGS, moodOf, streakInfo, nextMilestone, lastDays, tagInsights, dailyGoals, appStreaks, FREEZE_EVERY, MAX_FREEZES,
+  MOODS, DEFAULT_TAGS, moodOf, streakInfo, nextMilestone, lastDays, tagInsights, dailyGoals, appStreaks, FREEZE_EVERY, MAX_FREEZES, missedDays, streakIfFilled, FILL_DAYS,
 } from '../daily.js';
 import { reminderCard, bindReminders } from '../remind.js';
 
@@ -40,6 +40,29 @@ export function todaysGoals(ctx, s) {
   return dailyGoals({ checkedIn: s.doneToday, shift: readApp('shift'), study: readApp('study'), reading: readApp('reading'), workout: readApp('workout') }, ctx.today());
 }
 
+/** "3 missed days" with what filling them in does to the streak. */
+function missedText(ctx, s) {
+  const day = ctx.checkinDay();
+  const n = missedDays(ctx.state.checkins, day).length;
+  if (!n) return '';
+  const would = streakIfFilled(ctx.state.checkins, day);
+  return `${n} missed day${n === 1 ? '' : 's'} you can still fill in${would > s.current ? `: ${s.current ? 'makes it' : 'brings back'} a ${would}-day streak` : ''}`;
+}
+
+/** One row per missed day; tapping a face fills it in. */
+function missedCard(ctx, s) {
+  const days = missedDays(ctx.state.checkins, ctx.checkinDay());
+  if (!days.length) return '';
+  return `<section class="card" id="missed">
+      <h2>Missed days</h2>
+      <p class="small muted">${missedText(ctx, s)}. Tap how the day was. You can go back ${FILL_DAYS} days.</p>
+      ${days.map((iso) => {
+        const name = fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' });
+        return `<div class="missed-row"><strong class="small">${name}</strong><span class="missed-faces">${MOODS.map((m) => `<button type="button" class="missed-face" data-action="fill-day" data-day="${iso}" data-mood="${m.value}" aria-label="${name}: ${m.label}" title="${m.label}">${m.face}</button>`).join('')}</span></div>`;
+      }).join('')}
+    </section>`;
+}
+
 /** The card at the top of Today. */
 export function dailyCard(ctx) {
   const day = ctx.checkinDay();
@@ -47,6 +70,8 @@ export function dailyCard(ctx) {
   const goals = todaysGoals(ctx, s);
   const done = goals.filter((g) => g.done).length;
   const today = ctx.state.checkins[day];
+  const missed = missedText(ctx, s);
+  const missedLine = missed ? `<p class="small"><a href="#/daily">${missed} →</a></p>` : '';
   const head = `<div class="row"><h2>${flame(s)} ${s.current ? `${s.current}-day streak` : 'Daily check-in'}</h2>
     <a class="card-link" href="#/daily">${s.freezes ? `❄️ ${s.freezes} · ` : ''}Your days →</a></div>`;
   if (!today) {
@@ -54,6 +79,7 @@ export function dailyCard(ctx) {
       <p class="small ${s.atRisk ? 'risk' : 'muted'}">${s.atRisk
         ? `Check in today to keep your ${s.current}-day streak${s.freezes ? ` (or a freeze covers it, you have ${s.freezes})` : ''}.`
         : s.best ? `Start a new streak today. Your best: ${s.best} days.` : 'How was today? Ten seconds, once a day. Do it daily and watch the streak grow.'}</p>
+      ${missedLine}
       ${checkinForm(ctx.state)}
       ${goals.length > 1 ? `<p class="small muted goals-head">Today: ${done}/${goals.length}</p>${goalsList(goals)}` : ''}`;
   }
@@ -62,6 +88,7 @@ export function dailyCard(ctx) {
   return `${head}
     <p><span class="face-sm">${m.face}</span> <strong>${m.label}</strong>${today.tags.length ? ` <span class="small muted">· ${today.tags.map(esc).join(', ')}</span>` : ''}
       <a class="small" href="#/daily">Edit</a></p>
+    ${missedLine}
     ${next ? `<p class="small muted">${next - s.current} more day${next - s.current === 1 ? '' : 's'} to ${next} 🔥</p><div class="bar"><span style="width:${Math.round((s.current / next) * 100)}%"></span></div>` : ''}
     ${goals.length > 1 ? `<p class="small muted goals-head">Today: ${done}/${goals.length}${done === goals.length ? ' · all done, nice 🎉' : ''}</p>${goalsList(goals)}` : ''}`;
 }
@@ -108,6 +135,8 @@ export function render(root, ctx) {
       ${checkinForm(state, today)}
       ${today ? '<div class="buttons"><button class="btn btn-small btn-ghost btn-danger" data-action="delete-today">Remove today’s check-in</button></div>' : ''}
     </section>
+
+    ${missedCard(ctx, s)}
 
     ${streaksCard(ctx, s)}
 
@@ -163,6 +192,7 @@ export function render(root, ctx) {
     },
   });
   onAction(root, {
+    'fill-day': (el) => ctx.fillDay(el.dataset.day, el.dataset.mood),
     'remove-tag': (el) => ctx.update((st) => { st.tags = tagsOf(st).filter((t) => t !== el.dataset.tag); }, 'Tag removed (old check-ins keep it)'),
     'delete-today'() {
       if (confirm('Remove today’s check-in?')) ctx.update((st) => { delete st.checkins[day]; }, 'Removed');

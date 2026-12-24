@@ -7,7 +7,7 @@ import * as sync from './sync.js';
 import { makeTodo, toggleTodo, nextDayOff, nextWorkDay } from './todos.js';
 import { readApp, daysOffFrom } from './apps.js';
 import { makeLink, parseAddLink } from './links.js';
-import { dayKey, makeCheckin, streakInfo, milestone } from './daily.js';
+import { dayKey, makeCheckin, streakInfo, milestone, missedDays } from './daily.js';
 import * as reminders from './remind.js';
 import * as daily from './views/daily.js';
 import * as home from './views/home.js';
@@ -88,6 +88,16 @@ const ctx = {
     const isNew = !state.checkins[day];
     ctx.update((s) => { s.checkins[day] = entry; }, isNew ? null : 'Check-in updated');
     if (isNew) celebrate(streakInfo(state.checkins, day).current);
+    reminders.publish(ctx).catch((err) => console.warn('Reminders not updated', err));
+  },
+  /** One tap for a day you missed (only days that can still be filled in). */
+  fillDay(day, mood) {
+    if (!missedDays(state.checkins, ctx.checkinDay()).includes(day)) return;
+    const entry = makeCheckin({ mood });
+    ctx.update((s) => { s.checkins[day] = entry; });
+    const left = missedDays(state.checkins, ctx.checkinDay()).length;
+    const { current } = streakInfo(state.checkins, ctx.checkinDay());
+    toast(left ? `Filled in. ${left} more to go` : `All filled in. 🔥 ${current}-day streak`);
     reminders.publish(ctx).catch((err) => console.warn('Reminders not updated', err));
   },
   syncStatus: () => ({ on: Boolean(sync.sharedConfig()), ...syncState }),
