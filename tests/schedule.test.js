@@ -2,7 +2,7 @@
 process.env.TZ = 'Europe/Berlin';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShifts, remindersFor, dueNow, dayKey, at, messageFor } from '../server/schedule.mjs';
+import { parseShifts, remindersFor, dueNow, dayKey, at, messageFor, liveStreak } from '../server/schedule.mjs';
 
 const ev = (day, start, end, endDay = day) => `BEGIN:VEVENT
 UID:x
@@ -104,4 +104,22 @@ test('weekly: free time on Sunday 18:00, review nudge at 11:00 on its day, each 
   assert.deepEqual(weeklyDue(sun, doc, [shift], new Set()), []);
   assert.equal(weeklyDue(new Date(2026, 11, 20, 22, 31), doc, [shift], new Set())[0].kind, 'free');
   assert.deepEqual(weeklyDue(sun, { ...doc, prefs: { mode: 'off' } }, [], new Set()), []);
+});
+
+test('liveStreak: days missed since Home was last opened use freezes, then break the streak', () => {
+  const doc = { devices: { a: {} }, streak: 40, freezes: 2, lastCheckin: '2026-12-20', updatedAt: at('2026-12-20', '21:00').getTime() };
+  const live = (day, d = doc) => { const { streak, freezes, lost, missed } = liveStreak(d, day); return [streak, freezes, lost, missed]; };
+  assert.deepEqual(live('2026-12-21'), [40, 2, 0, 0]);
+  assert.deepEqual(live('2026-12-23'), [40, 0, 0, 2]);
+  assert.deepEqual(live('2026-12-24'), [0, 0, 40, 3]);
+  assert.deepEqual(live('2026-12-29'), [0, 0, 0, 8], 'too late to fill in');
+  // Home was opened on the 23rd without a check-in: both freezes are already used in the file.
+  const opened = { ...doc, freezes: 0, updatedAt: at('2026-12-23', '15:00').getTime() };
+  assert.deepEqual(live('2026-12-23', opened), [40, 0, 0, 2]);
+  assert.deepEqual(live('2026-12-24', opened), [0, 0, 40, 3]);
+  const m = messageFor('checkin', opened, '2026-12-24');
+  assert.match(m.title, /Save your 40-day streak/);
+  assert.match(m.body, /missed 3 days/);
+  assert.match(messageFor('saver', doc, '2026-12-22').body, /you have 1\)/);
+  assert.deepEqual(dueNow(at('2026-12-24', '22:31'), opened, [], new Set()), [], 'no saver for a broken streak');
 });

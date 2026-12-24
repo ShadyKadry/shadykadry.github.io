@@ -78,6 +78,26 @@ export function streakInfo(checkins, today) {
   return { ...result, current: streak, freezes, frozen, atRisk: streak > 0 && !result.doneToday };
 }
 
+/** How many days back you can still fill in. */
+export const FILL_DAYS = 7;
+
+/**
+ * Days without a check-in that can still be filled in (oldest first): the last
+ * FILL_DAYS days before today, but never before your very first check-in.
+ */
+export function missedDays(checkins, today) {
+  const first = Object.keys(checkins || {}).sort()[0];
+  if (!first) return [];
+  return lastDays(checkins, addDays(today, -1), FILL_DAYS).filter((d) => !d.checkin && d.iso > first).map((d) => d.iso);
+}
+
+/** What the streak would be with those missed days filled in. */
+export function streakIfFilled(checkins, today) {
+  const filled = { ...checkins };
+  for (const d of missedDays(checkins, today)) filled[d] = { mood: 3, tags: [], note: '' };
+  return streakInfo(filled, today).current;
+}
+
 /** The milestone just reached with this streak length, or null. */
 export const milestone = (n) => (MILESTONES.includes(n) ? n : null);
 
