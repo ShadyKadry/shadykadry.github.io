@@ -47,7 +47,7 @@ async function call(fetchImpl, url, init) {
       403: 'GitHub refused the request (rate limit). Try again later.',
       404: 'The sync gist wasn’t found. Check sync in Shift Rhythm.',
     }[res.status];
-    throw new Error(hint || `GitHub error ${res.status}`);
+    throw Object.assign(new Error(hint || `GitHub error ${res.status}`), { status: res.status });
   }
   return res.json();
 }

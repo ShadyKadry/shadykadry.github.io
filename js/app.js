@@ -4,6 +4,7 @@ import { load, save, migrate, joinStates, uid } from './store.js';
 import { localTodayISO, addDays, fmtDate } from './dates.js';
 import { toast } from './ui.js';
 import * as sync from './sync.js';
+import { reportSync } from './sync-alert.js';
 import { makeTodo, toggleTodo, nextDayOff, nextWorkDay } from './todos.js';
 import { readApp, daysOffFrom } from './apps.js';
 import { makeLink, parseAddLink } from './links.js';
@@ -174,12 +175,14 @@ async function syncNow({ quiet = false } = {}) {
     if (join && action !== 'pull') joinSync.done(config);
     if (join && action === 'pull' && state.updatedAt !== remote.updatedAt) scheduleSync();
     syncState.lastOk = Date.now();
+    reportSync(SYNC_FILE, null);
     syncState.error = null;
   } catch (err) {
     syncState.error = err.code === 'locked' || err.code === 'wrong-passphrase'
       ? 'The synced data needs Shift Rhythm’s passphrase. Enter it in Shift Rhythm → Settings → Sync on this device.'
       : err.message;
     if (!quiet) toast(`Sync failed: ${syncState.error}`);
+    reportSync(SYNC_FILE, err);
     console.warn('Sync failed', err);
   } finally {
     syncState.busy = false;
