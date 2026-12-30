@@ -1,33 +1,43 @@
-// Offline support for Home: network first (always fresh when online), cache
-// as fallback. Bump VERSION whenever any file below changes.
+// Offline support for Home: it opens from the files stored on this device, so it
+// starts at once with a weak signal or none. Bump VERSION whenever any file below
+// changes: the new version then downloads in the background and js/updates.js
+// switches to it.
 //
 // This worker sits at the site root, so its scope covers every path on
 // shadykadry.github.io. It only answers for Home's own files and the other
 // apps' modules Home imports; every other request (each app's own pages and
 // files) is left alone, so each app keeps working with its own worker.
-const VERSION = 'v1.10.1';
+const VERSION = 'v1.11.0';
 const CACHE = `home-${VERSION}`;
 const OWN = [
   '/', '/index.html', '/manifest.webmanifest', '/css/styles.css',
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/calendar.svg', '/icons/todos.svg',
   '/js/app.js', '/js/store.js', '/js/dates.js', '/js/ui.js', '/js/todos.js', '/js/apps.js', '/js/components.js',
-  '/js/sync.js', '/js/merge.js', '/js/safe-save.js', '/js/sync-alert.js', '/js/crypto.js', '/js/links.js', '/js/export-all.js', '/js/workout-plan.js', '/js/daylio.js', '/js/daily.js', '/js/remind.js',
+  '/js/sync.js', '/js/merge.js', '/js/safe-save.js', '/js/shell.js', '/js/updates.js', '/js/sync-alert.js', '/js/crypto.js', '/js/links.js', '/js/export-all.js', '/js/workout-plan.js', '/js/daylio.js', '/js/daily.js', '/js/remind.js',
   '/js/review.js', '/js/weekly.js', '/js/views/review.js', '/js/views/year.js',
   '/js/views/home.js', '/js/views/daily.js', '/js/views/todos.js', '/js/views/settings.js',
 ];
 // FOREIGN_MODULES from js/apps.js (a worker can't import it), plus the apps' icons for the launcher.
 const FOREIGN = [
   '/shift-rhythm/js/planner.js', '/shift-rhythm/js/dates.js', '/shift-rhythm/js/hours.js',
-  '/shift-rhythm/js/habits.js', '/shift-rhythm/js/people.js',
+  '/shift-rhythm/js/habits.js', '/shift-rhythm/js/people.js', '/shift-rhythm/js/availability.js',
   '/cloud-study/js/study.js', '/cloud-study/js/dates.js', '/cloud-study/js/terms.js',
   '/reading-log/js/reading.js', '/reading-log/js/dates.js',
+  '/workout-log/js/workouts.js', '/workout-log/js/dates.js', '/workout-log/js/parse.js', '/workout-log/js/exercises.js',
   '/shift-rhythm/icons/icon.svg', '/cloud-study/icons/icon.svg', '/reading-log/icons/icon.svg', '/workout-log/icons/icon.svg',
 ];
-const HANDLED = new Set([...OWN, ...FOREIGN]);
+const own = new Set(OWN);
+const foreign = new Set(FOREIGN);
 
 self.addEventListener('install', (event) => {
-  // Foreign modules are cached when first used, so a missing one can't break install.
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(OWN)).then(() => self.skipWaiting()));
+  // 'reload' skips the browser's own cache, which may still have the last version.
+  const fresh = (f) => new Request(f, { cache: 'reload' });
+  event.waitUntil(caches.open(CACHE).then(async (c) => {
+    await c.addAll(OWN.map(fresh));
+    // One by one: a file missing in another app can't break Home's install.
+    await Promise.allSettled(FOREIGN.map((f) => c.add(fresh(f))));
+    await self.skipWaiting();
+  }));
 });
 
 self.addEventListener('activate', (event) => {
@@ -40,19 +50,28 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== location.origin || !HANDLED.has(url.pathname)) return;
-  event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(url.pathname, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(url.pathname).then((hit) => hit || (event.request.mode === 'navigate' ? caches.match('/') : Response.error()))),
-  );
+  if (event.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (own.has(url.pathname)) event.respondWith(ownFile(url.pathname));
+  else if (foreign.has(url.pathname)) event.respondWith(foreignFile(url.pathname, event));
 });
+
+async function ownFile(path) {
+  const cache = await caches.open(CACHE);
+  return (await cache.match(path)) ?? fetch(path);
+}
+
+/** Another app's file changes without a new version here: answer from the cache, refresh it for next time. */
+async function foreignFile(path, event) {
+  const cache = await caches.open(CACHE);
+  const hit = await cache.match(path);
+  const fresh = fetch(path, { cache: 'no-cache' }).then(async (res) => {
+    if (res.ok) await cache.put(path, res.clone());
+    return res;
+  });
+  if (!hit) return fresh;
+  event.waitUntil(fresh.catch(() => {})); // offline: the stored copy stays
+  return hit;
+}
 
 // Daily reminders from the home server (see js/remind.js and server/).
 self.addEventListener('push', (event) => {

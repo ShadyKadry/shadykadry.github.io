@@ -135,10 +135,15 @@ export function baseStore(file, store = idbStore(), legacy = globalThis.localSto
   return {
     ready: load(),
     get: () => base,
-    /** Resolves when it's stored; there is no need to wait for that. */
-    async set(doc) {
+    /**
+     * Resolves when it's stored; there is no need to wait for that. If the app's
+     * own data couldn't be saved (keep = false), the stored base has to stay the
+     * old one too: after a reload it would claim changes this device doesn't have.
+     */
+    async set(doc, keep = true) {
       if (base && base.updatedAt === doc.updatedAt) return;
       base = structuredClone(doc);
+      if (!keep) return;
       try { await store.set(file, base); } catch (err) { console.warn('Sync base not saved', err); }
     },
   };
