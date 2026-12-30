@@ -5,7 +5,8 @@
 // uses the same secret gist, GitHub token and passphrase, and keeps its data
 // in its own file next to shift-rhythm.json. There is nothing to set up here.
 //
-// - Last write wins, using state.updatedAt (set on every change), except the
+// - Changes from two devices are merged (see merge.js), using state.updatedAt
+//   (set on every change) to see who changed something. The exception is the
 //   first time after this browser joins existing sync: then the synced copy
 //   always wins, so a nearly empty device can't overwrite the real data.
 // - Encrypted with the same passphrase when Shift Rhythm uses one
@@ -18,6 +19,7 @@
 // Network functions take `fetchImpl` so tests run without GitHub.
 
 import { encryptJSON, decryptJSON, isEncrypted } from './crypto.js';
+import { syncPlan, mergeStates } from './merge.js';
 
 const API = 'https://api.github.com';
 /** Where Shift Rhythm keeps its sync settings (token, gistId, passphrase). */
@@ -54,7 +56,7 @@ async function call(fetchImpl, url, init) {
 
 /** This app's data from the gist, or null if it has never been uploaded. */
 export async function pull(file, config, fetchImpl = fetch) {
-  const gist = await call(fetchImpl, `${API}/gists/${encodeURIComponent(config.gistId)}`, { headers: headers(config.token) });
+  const gist = await call(fetchImpl, `${API}/gists/${encodeURIComponent(config.gistId)}`, { headers: headers(config.token), cache: 'no-store' });
   const f = gist.files?.[file];
   if (!f) return null;
   const text = f.truncated ? await (await fetchImpl(f.raw_url)).text() : f.content;
@@ -70,16 +72,6 @@ export async function push(file, config, state, fetchImpl = fetch) {
     headers: { ...headers(config.token), 'Content-Type': 'application/json' },
     body: JSON.stringify({ files: { [file]: { content } } }),
   });
-}
-
-/** 'pull' if the remote copy is newer, 'push' if the local one is, else 'same'. */
-export function decide(local, remote) {
-  if (!remote) return 'push';
-  const l = local?.updatedAt || 0;
-  const r = remote.updatedAt || 0;
-  if (r > l) return 'pull';
-  if (l > r) return 'push';
-  return 'same';
 }
 
 /**
@@ -104,13 +96,21 @@ export function joinTracker(file, storage = globalThis.localStorage) {
 
 /**
  * One sync round. With `join`, an existing synced copy wins whatever its age.
- * Returns { action, remote } where remote is the pulled state
- * when action is 'pull'. Throws on network errors and on a locked or wrong
+ * `base` is the copy this device last had in common with the gist (merge.js).
+ * Returns { action, remote, base }: remote is the state to take over when the
+ * action is 'pull' or 'merge' (a merge is uploaded by the next round), and base
+ * the new copy in common. Throws on network errors and on a locked or wrong
  * passphrase (err.code 'locked' / 'wrong-passphrase'), before uploading anything.
  */
-export async function syncOnce(file, config, local, fetchImpl = fetch, { join = false } = {}) {
+export async function syncOnce(file, config, local, fetchImpl = fetch, { join = false, base = null } = {}) {
   const remote = await pull(file, config, fetchImpl);
-  const action = join && remote ? 'pull' : decide(local, remote);
-  if (action === 'push') await push(file, config, local, fetchImpl);
-  return { action, remote: action === 'pull' ? remote : null };
+  const action = join && remote ? 'pull' : syncPlan(base, local, remote);
+  if (action === 'merge') return { action, remote: mergeStates(base, local, remote), base: remote };
+  if (action === 'pull') return { action, remote, base: remote };
+  // 'same' can also mean GitHub sent an old answer: then the base stays.
+  if (action === 'same') return { action, remote: null, base: remote.updatedAt === local.updatedAt ? structuredClone(remote) : base };
+  // A copy: the state can change again while it uploads.
+  const sent = structuredClone(local);
+  await push(file, config, sent, fetchImpl);
+  return { action, remote: null, base: sent };
 }

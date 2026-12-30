@@ -5,6 +5,7 @@ import { localTodayISO, addDays, fmtDate } from './dates.js';
 import { toast } from './ui.js';
 import * as sync from './sync.js';
 import { reportSync } from './sync-alert.js';
+import { baseStore } from './merge.js';
 import { makeTodo, toggleTodo, nextDayOff, nextWorkDay } from './todos.js';
 import { readApp, daysOffFrom } from './apps.js';
 import { makeLink, parseAddLink } from './links.js';
@@ -35,7 +36,7 @@ const ctx = {
   render: () => render(),
   update(mutator, message) {
     mutator(state);
-    state.updatedAt = Date.now();
+    state.updatedAt = Math.max(Date.now(), (state.updatedAt || 0) + 1);
     save(state);
     scheduleSync();
     applyTheme();
@@ -147,6 +148,7 @@ function render() {
 // page comes back to the front, and a few seconds after each change.
 const syncState = { busy: false, lastOk: null, error: null };
 const joinSync = sync.joinTracker(SYNC_FILE);
+const syncBase = baseStore(SYNC_FILE);
 let syncTimer = null;
 function scheduleSync() {
   clearTimeout(syncTimer);
@@ -159,8 +161,8 @@ async function syncNow({ quiet = false } = {}) {
   let changed = false;
   try {
     const join = joinSync.needed(config);
-    const { action, remote } = await sync.syncOnce(SYNC_FILE, config, state, fetch, { join });
-    if (action === 'pull') {
+    const { action, remote, base } = await sync.syncOnce(SYNC_FILE, config, state, fetch, { join, base: syncBase.get() });
+    if (action === 'pull' || action === 'merge') {
       const next = join ? joinStates(migrate(remote), state) : migrate(remote);
       if (join) joinSync.done(config, state);
       for (const key of Object.keys(state)) delete state[key];
@@ -168,12 +170,14 @@ async function syncNow({ quiet = false } = {}) {
       save(state);
       applyTheme();
       changed = true;
-      if (!quiet) toast('Synced: loaded newer data from your other device');
+      if (!quiet) toast(action === 'merge' ? 'Synced: combined the changes from both devices' : 'Synced: loaded newer data from your other device');
     } else if (!quiet) {
       toast(action === 'push' ? 'Synced: uploaded this device’s changes' : 'Already in sync');
     }
     if (join && action !== 'pull') joinSync.done(config);
     if (join && action === 'pull' && state.updatedAt !== remote.updatedAt) scheduleSync();
+    syncBase.set(base);
+    if (action === 'merge') scheduleSync();
     syncState.lastOk = Date.now();
     reportSync(SYNC_FILE, null);
     syncState.error = null;

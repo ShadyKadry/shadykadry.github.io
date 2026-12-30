@@ -18,7 +18,7 @@ test('a device that joins existing sync takes the synced copy, even if its own i
   const oldTab = joinTracker('x.json', storage);
   assert.equal(tab.needed({ token: 't', gistId: 'g' }), false, 'devices set up before this keep last write wins');
   assert.equal(tab.needed(config), true);
-  assert.deepEqual(await syncOnce('x.json', config, local, f, { join: true }), { action: 'pull', remote });
+  assert.deepEqual(await syncOnce('x.json', config, local, f, { join: true }), { action: 'pull', remote, base: remote });
   assert.equal(pushes, 0);
   tab.done(config, local);
   assert.deepEqual(JSON.parse(stored.get('x.json:before-join')), local);
