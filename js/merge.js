@@ -83,27 +83,63 @@ export function syncPlan(base, local, remote) {
   // Exam Study swaps its lists when you switch exams: those can't be mixed.
   if (!base || local.settings?.examId !== remote.settings?.examId) return newer;
   const b = base.updatedAt || 0;
+  // Another tab synced since this one loaded its data: that base isn't this tab's.
+  if (l < b) return newer;
   // r < b is an old answer from GitHub, not a change.
   if (r > b) return l === b ? 'pull' : 'merge';
   return l === b ? 'same' : 'push';
 }
 
+/** A small key-value store in IndexedDB, which has far more room than localStorage. */
+function idbStore() {
+  const open = new Promise((resolve, reject) => {
+    const req = indexedDB.open('app-sync', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('base');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  open.catch(() => {}); // reported by whoever awaits run()
+  const run = async (mode, use) => {
+    const db = await open;
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('base', mode);
+      const req = use(tx.objectStore('base'));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onabort = tx.onerror = () => reject(tx.error);
+    });
+  };
+  return { get: (key) => run('readonly', (s) => s.get(key)), set: (key, doc) => run('readwrite', (s) => s.put(doc, key)) };
+}
+
 /**
  * The last copy this page had in common with the gist. Create it when the page
- * loads: another open tab may sync later, but this one still holds older data.
+ * loads and await `ready` before using it: another open tab may sync later, but
+ * this one still holds older data. It is kept in IndexedDB, not next to the
+ * app's data: all the apps share localStorage's 5 MB, and that room is for data.
+ * If it can't be read or written, syncing goes on without a base.
  */
-export function baseStore(file, storage = globalThis.localStorage) {
-  const key = `${file}:base`;
+export function baseStore(file, store = idbStore(), legacy = globalThis.localStorage) {
   let base = null;
-  try { base = JSON.parse(storage.getItem(key)); } catch { /* none, or unreadable */ }
+  const load = async () => {
+    // The first version kept it in localStorage: take it over and free the room.
+    const key = `${file}:base`;
+    const old = legacy?.getItem(key);
+    try {
+      base = (await store.get(file)) ?? (old ? JSON.parse(old) : null);
+      if (old && base) await store.set(file, base);
+    } catch (err) {
+      console.warn('Sync base not available', err);
+    }
+    if (old) legacy.removeItem(key);
+  };
   return {
+    ready: load(),
     get: () => base,
-    set(doc) {
+    /** Resolves when it's stored; there is no need to wait for that. */
+    async set(doc) {
       if (base && base.updatedAt === doc.updatedAt) return;
-      const text = JSON.stringify(doc);
-      base = JSON.parse(text);
-      // Storage full: the older base stays, which is still a copy both had.
-      try { storage.setItem(key, text); } catch (err) { console.warn('Sync base not saved', err); }
+      base = structuredClone(doc);
+      try { await store.set(file, base); } catch (err) { console.warn('Sync base not saved', err); }
     },
   };
 }

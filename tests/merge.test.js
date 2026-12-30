@@ -51,25 +51,43 @@ test('syncPlan', () => {
   assert.equal(syncPlan(at(5), at(7), at(9)), 'merge');
   assert.equal(syncPlan(at(5), at(5), at(3)), 'same', 'an old answer is not a change');
   assert.equal(syncPlan(null, at(7), at(9)), 'pull', 'no base yet: newer wins');
+  assert.equal(syncPlan(at(9), at(5), at(9)), 'pull', 'a base from another tab never lets old data win');
   assert.equal(syncPlan(at(5), at(7, { settings: { examId: 'a' } }), at(9, { settings: { examId: 'b' } })), 'pull', 'different exams are not mixed');
 });
 
-test('baseStore keeps its own copy, per page, and survives a full storage', () => {
+test('baseStore keeps its own copy, per page, and survives a broken store', async () => {
   const m = new Map();
-  let full = false;
-  const storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { if (full) throw new Error('full'); m.set(k, v); } };
-  const tab = baseStore('x.json', storage);
-  const other = baseStore('x.json', storage);
+  let broken = false;
+  const store = {
+    get: async (k) => { if (broken) throw new Error('no'); return structuredClone(m.get(k)); },
+    set: async (k, v) => { if (broken) throw new Error('full'); m.set(k, structuredClone(v)); },
+  };
+  const open = async (legacy = null) => { const b = baseStore('x.json', store, legacy); await b.ready; return b; };
+  const tab = await open();
+  const other = await open();
   const doc = { updatedAt: 1, list: [1] };
-  tab.set(doc);
+  await tab.set(doc);
   doc.list.push(2);
   assert.deepEqual(tab.get().list, [1]);
   assert.equal(other.get(), null, 'a tab that is still open keeps its own');
-  full = true;
-  tab.set({ updatedAt: 2 });
+  assert.deepEqual((await open()).get().list, [1]);
+  broken = true;
+  await tab.set({ updatedAt: 2 });
   assert.equal(tab.get().updatedAt, 2);
-  assert.equal(baseStore('x.json', storage).get().updatedAt, 1);
+  assert.equal((await open()).get(), null);
   assert.ok(same({ a: 1, b: undefined }, { a: 1 }));
+});
+
+test('baseStore takes over the copy the first version kept in localStorage', async () => {
+  const m = new Map();
+  const store = { get: async (k) => m.get(k), set: async (k, v) => { m.set(k, v); } };
+  const old = new Map([['x.json:base', '{"updatedAt":4}']]);
+  const legacy = { getItem: (k) => old.get(k) ?? null, removeItem: (k) => old.delete(k) };
+  const b = baseStore('x.json', store, legacy);
+  await b.ready;
+  assert.equal(b.get().updatedAt, 4);
+  assert.equal(m.get('x.json').updatedAt, 4);
+  assert.equal(old.size, 0, 'the room is free again');
 });
 
 test('two devices through the gist: both changes arrive on both', async () => {
