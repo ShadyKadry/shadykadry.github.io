@@ -112,11 +112,16 @@ test('liveStreak: days missed since Home was last opened use freezes, then break
   assert.deepEqual(live('2026-12-21'), [40, 2, 0, 0]);
   assert.deepEqual(live('2026-12-23'), [40, 0, 0, 2]);
   assert.deepEqual(live('2026-12-24'), [0, 0, 40, 3]);
-  assert.deepEqual(live('2026-12-29'), [0, 0, 0, 8], 'too late to fill in');
+  assert.deepEqual(live('2026-12-30'), [0, 0, 40, 9], 'two freezes cover the days that are too old');
+  assert.match(messageFor('checkin', doc, '2026-12-30').body, /Last chance today/);
+  assert.doesNotMatch(messageFor('checkin', doc, '2026-12-29').body, /Last chance/);
+  assert.deepEqual(live('2026-12-31'), [0, 0, 0, 10], 'too late to fill in');
   // Home was opened on the 23rd without a check-in: both freezes are already used in the file.
   const opened = { ...doc, freezes: 0, updatedAt: at('2026-12-23', '15:00').getTime() };
   assert.deepEqual(live('2026-12-23', opened), [40, 0, 0, 2]);
   assert.deepEqual(live('2026-12-24', opened), [0, 0, 40, 3]);
+  assert.deepEqual(live('2026-12-30', opened), [0, 0, 40, 9]);
+  assert.deepEqual(live('2026-12-31', opened), [0, 0, 0, 10]);
   const m = messageFor('checkin', opened, '2026-12-24');
   assert.match(m.title, /Save your 40-day streak/);
   assert.match(m.body, /missed 3 days/);

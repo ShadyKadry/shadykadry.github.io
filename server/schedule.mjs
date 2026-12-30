@@ -98,7 +98,8 @@ const daysBetween = (a, b) => Math.round((at(b, '12:00') - at(a, '12:00')) / 86_
  * The streak as it stands on `day`. reminders.json only changes when Home is
  * opened, so days missed since then still have to use up freezes here.
  * Returns { streak, freezes, lost, missed }: lost = the streak that just broke
- * but comes back if the `missed` days are filled in (0 = nothing to save).
+ * but comes back if the `missed` days are filled in (0 = nothing to save);
+ * last = today is the last day for that.
  */
 export function liveStreak(doc, day) {
   const streak = doc?.streak || 0;
@@ -109,12 +110,14 @@ export function liveStreak(doc, day) {
   const written = doc.updatedAt ? dayKey(new Date(doc.updatedAt)) : doc.lastCheckin;
   const uncounted = Math.min(missed, Math.max(0, daysBetween(written, day) - (written > doc.lastCheckin ? 0 : 1)));
   if (uncounted <= freezes) return { streak, freezes: freezes - uncounted, lost: 0, missed };
-  return { streak: 0, freezes: 0, lost: missed <= FILL_DAYS ? streak : 0, missed };
+  // Days too old to fill in are fine as long as the freezes held back then cover them.
+  const held = freezes + missed - uncounted;
+  return { streak: 0, freezes: 0, lost: missed - FILL_DAYS <= held ? streak : 0, missed, last: missed - FILL_DAYS === held };
 }
 
 /** The notification for a reminder, given what's in reminders.json. */
 export function messageFor(kind, doc, day = null) {
-  const { streak: n, freezes, lost, missed } = liveStreak(doc, day);
+  const { streak: n, freezes, lost, missed, last } = liveStreak(doc, day);
   const open = doc?.open?.day === day ? doc.open.goals || [] : [];
   const extra = open.map((g) => ({ read: '📖 read', study: '🧠 cards', workout: '💪 workout' })[g.id] ?? g.label).join(' and ');
   if (kind === 'saver') {
@@ -127,7 +130,7 @@ export function messageFor(kind, doc, day = null) {
   if (lost) {
     return {
       title: `🔥 Save your ${lost}-day streak`,
-      body: `You missed ${missed} day${missed === 1 ? '' : 's'}. Tap a face for each in Home and the streak is back.`,
+      body: `${last ? 'Last chance today! ' : ''}You missed ${missed} day${missed === 1 ? '' : 's'}. Tap a face for each one Home shows and the streak is back.`,
       url: '/#/daily', tag: 'daily',
     };
   }
