@@ -71,6 +71,9 @@ test('baseStore keeps its own copy, per page, and survives a broken store', asyn
   assert.deepEqual(tab.get().list, [1]);
   assert.equal(other.get(), null, 'a tab that is still open keeps its own');
   assert.deepEqual((await open()).get().list, [1]);
+  await tab.set({ updatedAt: 2 }, false);
+  assert.equal(tab.get().updatedAt, 2);
+  assert.equal((await open()).get().updatedAt, 1, 'the data was not saved, so the stored base stays');
   broken = true;
   await tab.set({ updatedAt: 2 });
   assert.equal(tab.get().updatedAt, 2);

@@ -6,6 +6,8 @@ import { toast } from './ui.js';
 import * as sync from './sync.js';
 import { reportSync } from './sync-alert.js';
 import { safeSave } from './safe-save.js';
+import { isBusy, markNav, showView } from './shell.js';
+import { keepUpdated } from './updates.js';
 import { baseStore } from './merge.js';
 import { makeTodo, toggleTodo, nextDayOff, nextWorkDay } from './todos.js';
 import { readApp, daysOffFrom } from './apps.js';
@@ -133,16 +135,14 @@ function renderStreakBadge() {
   el.querySelector('span:last-child').textContent = s.current;
 }
 
-function render() {
+function render({ moved = false } = {}) {
   renderStreakBadge();
   const route = currentRoute();
-  for (const link of document.querySelectorAll('.nav a')) {
-    link.toggleAttribute('aria-current', link.getAttribute('href') === `#/${route}`);
-  }
+  markNav(route);
   const section = document.createElement('section');
   section.className = `view view-${route}`;
   views[route].render(section, ctx);
-  main.replaceChildren(section);
+  showView(main, section, { moved });
 }
 
 // Sync through Shift Rhythm's connection (see sync.js): on start, when the
@@ -160,6 +160,7 @@ async function syncNow({ quiet = false } = {}) {
   if (!config || syncState.busy) return;
   syncState.busy = true;
   let changed = false;
+  let saved = true;
   try {
     await syncBase.ready;
     const join = joinSync.needed(config);
@@ -169,7 +170,7 @@ async function syncNow({ quiet = false } = {}) {
       if (join) joinSync.done(config, state);
       for (const key of Object.keys(state)) delete state[key];
       Object.assign(state, next);
-      safeSave(() => save(state));
+      saved = safeSave(() => save(state));
       applyTheme();
       changed = true;
       if (!quiet) toast(action === 'merge' ? 'Synced: combined the changes from both devices' : 'Synced: loaded newer data from your other device');
@@ -178,7 +179,7 @@ async function syncNow({ quiet = false } = {}) {
     }
     if (join && action !== 'pull') joinSync.done(config);
     if (join && action === 'pull' && state.updatedAt !== remote.updatedAt) scheduleSync();
-    syncBase.set(base);
+    syncBase.set(base, saved);
     if (action === 'merge') scheduleSync();
     syncState.lastOk = Date.now();
     reportSync(SYNC_FILE, null);
@@ -192,14 +193,13 @@ async function syncNow({ quiet = false } = {}) {
     console.warn('Sync failed', err);
   } finally {
     syncState.busy = false;
-    const typing = document.activeElement?.matches('input, textarea, select');
-    if ((changed || currentRoute() === 'settings' || !quiet) && !typing) render();
+    if ((changed || currentRoute() === 'settings' || !quiet) && !isBusy()) render();
   }
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     // Other apps may have changed (a logged habit, a new shift): show that too.
-    if (!document.activeElement?.matches('input, textarea, select')) render();
+    if (!isBusy()) render();
     syncNow({ quiet: true }).then(() => reminders.publish(ctx)).catch((err) => console.warn('Reminders not updated', err));
   }
 });
@@ -227,17 +227,14 @@ function handleAddLink() {
   return true;
 }
 
-window.addEventListener('hashchange', () => { if (!handleAddLink()) render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { if (!handleAddLink()) render({ moved: true }); window.scrollTo(0, 0); });
 let lastDay = localTodayISO();
 setInterval(() => {
-  const typing = document.activeElement?.matches('input, textarea, select');
-  if (localTodayISO() !== lastDay && !typing) { lastDay = localTodayISO(); render(); }
+  if (localTodayISO() !== lastDay && !isBusy()) { lastDay = localTodayISO(); render(); }
 }, 60_000);
 
 applyTheme();
 if (!handleAddLink()) render();
 syncNow({ quiet: true }).then(() => reminders.publish(ctx)).catch((err) => console.warn('Reminders not updated', err));
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Service worker not registered', err));
-}
+keepUpdated();

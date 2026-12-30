@@ -314,3 +314,6 @@ body.demo .demo-banner { display: block; }
   summary { padding-block: 0.65rem; }
 }
 @media (pointer: coarse) { .tag-chip .x { min-width: 40px; margin: -0.3rem -0.6rem -0.3rem -0.2rem; } }
+
+/* A new version is ready (js/updates.js) */
+.update-ready { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; border-color: var(--accent); }
