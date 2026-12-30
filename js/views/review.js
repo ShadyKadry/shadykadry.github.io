@@ -93,7 +93,7 @@ export function render(root, ctx) {
         <label>What went well? <textarea name="wins" rows="2">${esc(current?.wins || '')}</textarea></label>
         <label>What slipped, and why? <textarea name="slipped" rows="2">${esc(current?.slipped || '')}</textarea></label>
         <p class="small"><strong>Up to 3 goals for next week</strong> <span class="muted">(small and concrete; the AI can suggest some, see below)</span></p>
-        ${[0, 1, 2].map((i) => `<input name="goal${i}" value="${esc(current?.goals?.[i]?.text || '')}" placeholder="${['e.g. 2 workouts on free days', 'e.g. read 15 pages on night breaks', 'e.g. call Sam on Saturday'][i]}">`).join('')}
+        ${[0, 1, 2].map((i) => `<input name="goal${i}" aria-label="Goal ${i + 1}" value="${esc(current?.goals?.[i]?.text || '')}" placeholder="${['e.g. 2 workouts on free days', 'e.g. read 15 pages on night breaks', 'e.g. call Sam on Saturday'][i]}">`).join('')}
         <div class="buttons"><button class="btn btn-primary">${current ? 'Update review' : 'Save review'}</button></div>
       </form>
     </section>

@@ -5,6 +5,7 @@ import { localTodayISO, addDays, fmtDate } from './dates.js';
 import { toast } from './ui.js';
 import * as sync from './sync.js';
 import { reportSync } from './sync-alert.js';
+import { safeSave } from './safe-save.js';
 import { baseStore } from './merge.js';
 import { makeTodo, toggleTodo, nextDayOff, nextWorkDay } from './todos.js';
 import { readApp, daysOffFrom } from './apps.js';
@@ -37,7 +38,7 @@ const ctx = {
   update(mutator, message) {
     mutator(state);
     state.updatedAt = Math.max(Date.now(), (state.updatedAt || 0) + 1);
-    save(state);
+    safeSave(() => save(state));
     scheduleSync();
     applyTheme();
     render();
@@ -160,6 +161,7 @@ async function syncNow({ quiet = false } = {}) {
   syncState.busy = true;
   let changed = false;
   try {
+    await syncBase.ready;
     const join = joinSync.needed(config);
     const { action, remote, base } = await sync.syncOnce(SYNC_FILE, config, state, fetch, { join, base: syncBase.get() });
     if (action === 'pull' || action === 'merge') {
@@ -167,7 +169,7 @@ async function syncNow({ quiet = false } = {}) {
       if (join) joinSync.done(config, state);
       for (const key of Object.keys(state)) delete state[key];
       Object.assign(state, next);
-      save(state);
+      safeSave(() => save(state));
       applyTheme();
       changed = true;
       if (!quiet) toast(action === 'merge' ? 'Synced: combined the changes from both devices' : 'Synced: loaded newer data from your other device');
